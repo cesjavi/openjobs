@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { classify, DEFAULT_PROFILE, canonicalUrl, identityKeys } from "@/lib/rules";
+import type { CandidateJob, SearchProfile } from "@/lib/types";
+
+const makeJob = (overrides: Partial<CandidateJob> = {}): CandidateJob => ({
+  source: "Remotive",
+  sourceId: "1",
+  url: "https://example.com/jobs/1?utm_source=test",
+  title: "Senior TypeScript Backend Engineer",
+  company: "Acme Corp",
+  location: "Remote · Worldwide",
+  description: "We are looking for a Senior Engineer with TypeScript, Node.js, PostgreSQL and AWS experience. Salary: $120k USD.",
+  salary: "$120k USD",
+  ...overrides
+});
+
+describe("IT configurable rules", () => {
+  it("classifies a TypeScript/Node.js profile and boosts bonus skills + USD pay", () => {
+    const res = classify(makeJob(), DEFAULT_PROFILE);
+    expect(res).not.toBeNull();
+    expect(res!.category).toBe("backend");
+    expect(res!.area).toBe("Remoto");
+    expect(res!.pay).toBe("usd_eur");
+    expect(res!.score).toBeGreaterThanOrEqual(90);
+  });
+
+  it("adapts dynamically to a Python / AI profile", () => {
+    const pyProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      primarySkills: ["Python", "LLM", "FastAPI"],
+      bonusSkills: ["RAG", "PyTorch"],
+      categories: ["ia", "backend"],
+      seniority: "senior"
+    };
+    const aiJob = makeJob({
+      title: "Senior AI Engineer (Python / LLM)",
+      description: "Build RAG pipelines and multi-agent systems with Python, FastAPI and PyTorch."
+    });
+    const res = classify(aiJob, pyProfile);
+    expect(res).not.toBeNull();
+    expect(res!.category).toBe("ia");
+
+    // Non-matching stack should be rejected
+    const rubyJob = makeJob({ title: "Senior Ruby on Rails Developer", description: "Ruby, Rails, Sidekiq." });
+    expect(classify(rubyJob, pyProfile)).toBeNull();
+  });
+
+  it("respects seniority and excludeKeywords", () => {
+    const seniorProfile: SearchProfile = { ...DEFAULT_PROFILE, seniority: "senior", excludeKeywords: ["WordPress", "QA"] };
+    expect(classify(makeJob({ title: "Junior TypeScript Developer" }), seniorProfile)).toBeNull();
+    expect(classify(makeJob({ title: "QA Automation TypeScript" }), seniorProfile)).toBeNull();
+
+    const juniorProfile: SearchProfile = { ...DEFAULT_PROFILE, seniority: "junior" };
+    expect(classify(makeJob({ title: "Junior TypeScript Developer" }), juniorProfile)).not.toBeNull();
+  });
+
+  it("supports custom localCountry and work permits", () => {
+    const spainProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      remote: false,
+      europe: false,
+      latam: false,
+      localCountry: "Madrid",
+      euWorkPermit: true
+    };
+    const madridJob = makeJob({ location: "Madrid, Spain (Hybrid)" });
+    const res = classify(madridJob, spainProfile);
+    expect(res).not.toBeNull();
+    expect(res!.area).toBe("Local");
+  });
+
+  it("strips tracking params in canonicalUrl and generates stable identityKeys", () => {
+    expect(canonicalUrl("https://example.com/jobs/1/?utm_source=x&fbclid=y")).toBe("https://example.com/jobs/1");
+    const keys = identityKeys(makeJob());
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+  });
+});

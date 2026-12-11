@@ -1,0 +1,37 @@
+import type { CandidateJob, SearchProfile } from "../types";
+
+export interface SourceResult {
+  jobs: CandidateJob[];
+  errors: string[];
+  requests: number;
+  truncated: boolean;
+}
+
+export const emptyResult = (): SourceResult => ({ jobs: [], errors: [], requests: 0, truncated: false });
+
+export function merge(into: SourceResult, r: SourceResult) {
+  into.jobs.push(...r.jobs);
+  into.errors.push(...r.errors);
+  into.requests += r.requests;
+  into.truncated ||= r.truncated;
+}
+
+export const today = () => new Date().toISOString().slice(0, 10);
+
+export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote">) {
+  const list: ("google" | "jooble" | "jobicy" | "remotive" | "arbeitnow")[] = [];
+  if (process.env.SERPAPI_API_KEY) list.push("google");
+  if (process.env.JOOBLE_API_KEY) list.push("jooble");
+  if (process.env.JOBICY_ENABLED !== "false" && profile.remote) list.push("jobicy");
+  if (process.env.REMOTIVE_ENABLED !== "false" && profile.remote) list.push("remotive");
+  if (process.env.ARBEITNOW_ENABLED !== "false" && (profile.europe || profile.remote)) list.push("arbeitnow");
+  return list;
+}
+
+export const SOURCE_NAMES = {
+  google: "Google Jobs (SerpAPI)",
+  jooble: "Jooble",
+  jobicy: "Jobicy",
+  remotive: "Remotive",
+  arbeitnow: "Arbeitnow"
+} as const;
