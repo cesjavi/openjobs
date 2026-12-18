@@ -35,3 +35,7 @@ npm run build
 ```
 
 Tests run against embedded PostgreSQL (`PGlite`) and verify configurable IT matching rules, per-user CV encryption, multi-user isolation, and the full application approval flow without external API calls.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
