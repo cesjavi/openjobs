@@ -2,8 +2,8 @@ import { defaultSettings, type DashboardData } from "./types";
 
 export const GUEST_DATA: DashboardData = {
   demo: true,
-  user: { id: "guest", email: "", name: "Invitado" },
-  settings: defaultSettings("Invitado", ""),
+  user: { id: "guest", email: "", name: "Guest" },
+  settings: defaultSettings("Guest", ""),
   jobs: [],
   cvs: [],
   deliveries: [],

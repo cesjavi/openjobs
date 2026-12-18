@@ -12,9 +12,9 @@ import type { Job } from "./types";
 
 export async function saveDraft(userId: string, jobId: string, input: z.infer<typeof draftSchema>) {
   const [job] = await q<Job>("SELECT * FROM jobs WHERE id=$1 AND user_id=$2", [jobId, userId]);
-  if (!job) throw new HttpError("Oferta no encontrada.", 404);
+  if (!job) throw new HttpError("Job listing not found.", 404);
   const [cv] = await q("SELECT id FROM cvs WHERE id=$1 AND user_id=$2 AND active", [input.cvId, userId]);
-  if (!cv) throw new HttpError("Seleccioná uno de tus CV activos.");
+  if (!cv) throw new HttpError("Select one of your active CVs.");
 
   const secretPayload: DraftSecretPayload = {
     recipient: input.recipient,
@@ -31,7 +31,7 @@ export async function saveDraft(userId: string, jobId: string, input: z.infer<ty
        RETURNING id`,
       [jobId, input.revision, payloadEnc, input.cvId, userId]
     );
-    if (!rows.length) throw new HttpError("El borrador cambió o ya tiene un envío aprobado. Actualizá el panel.", 409);
+    if (!rows.length) throw new HttpError("Draft changed or already has an approved delivery. Refresh the board.", 409);
   } else {
     const [saved] = await q<{ id: string }>(
       `INSERT INTO drafts(id, user_id, job_id, revision, payload_enc, cv_id)
@@ -40,7 +40,7 @@ export async function saveDraft(userId: string, jobId: string, input: z.infer<ty
        ON CONFLICT(job_id) DO NOTHING RETURNING id`,
       [randomUUID(), userId, jobId, payloadEnc, input.cvId]
     );
-    if (!saved) throw new HttpError("Ya existe un borrador o un envío aprobado. Actualizá el panel.", 409);
+    if (!saved) throw new HttpError("A draft or approved delivery already exists. Refresh the board.", 409);
   }
   return getDraft(userId, jobId);
 }
@@ -48,12 +48,12 @@ export async function saveDraft(userId: string, jobId: string, input: z.infer<ty
 export async function approveApplication(userId: string, draftId: string, input: z.infer<typeof approveSchema>) {
   const { from } = mailConfig();
   const d = await currentDraft(userId, draftId);
-  if (!d) throw new HttpError("Borrador no encontrado.", 404);
+  if (!d) throw new HttpError("Draft not found.", 404);
   if (input.revision !== d.revision || !safeEqual(input.reviewToken, reviewToken(userId, d))) {
-    throw new HttpError("La vista previa cambió. Volvé a revisarla antes de aprobar.", 409);
+    throw new HttpError("The preview changed. Please review it again before approving.", 409);
   }
   if (!d.recipient || !d.contact_source) {
-    throw new HttpError("Completá el email publicado por el empleador y el enlace donde lo verificaste.");
+    throw new HttpError("Enter the employer's published email and the URL where you verified it.");
   }
   email.parse(d.recipient);
   canonicalUrl(d.contact_source);
@@ -90,7 +90,7 @@ export async function approveApplication(userId: string, draftId: string, input:
     [id, userId, `application:${userId}:${d.job_id}`, recipientHash, payloadEnc, approvalEnc, d.id, d.revision, d.sha256]
   );
   if (!rows.length) {
-    throw new HttpError("Esta oferta ya tiene un envío aprobado o el borrador cambió. Revisá Historial.", 409);
+    throw new HttpError("This listing already has an approved delivery or the draft changed. Check Applications.", 409);
   }
   return transmit(id);
 }

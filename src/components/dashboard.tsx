@@ -9,13 +9,16 @@ import {
 import { initialDraft } from "@/lib/templates";
 import { GUEST_DATA } from "@/lib/demo";
 import {
-  AREAS, CATEGORIES, CATEGORY_NAMES, CV_VARIANT_NAMES, CV_VARIANTS,
-  SENIORITIES, SENIORITY_NAMES,
+  DEFAULT_LOCALE, formatDate, formatRegions, loadLocale, MESSAGES, saveLocale,
+  translateWarning, type Locale, type Messages
+} from "@/lib/i18n";
+import {
+  AREAS, CATEGORIES, CV_VARIANTS, SENIORITIES,
   type AiDraft, type Area, type Category, type DashboardData, type DeliveryInfo,
   type Draft, type Job, type SearchProfile, type Seniority, type Settings
 } from "@/lib/types";
 
-async function api<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function api<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown, fallbackError = "Could not complete the operation."): Promise<T> {
   const multipart = body instanceof FormData;
   const res = await fetch(`/api/${path}`, {
     method,
@@ -25,44 +28,26 @@ async function api<T = Record<string, unknown>>(path: string, method = "GET", bo
     body: body ? (multipart ? body : JSON.stringify(body)) : undefined
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "No se pudo completar la operación.");
+  if (!res.ok) throw new Error(data.error || fallbackError);
   return data;
 }
 
-const date = (s: string) =>
-  new Date(s).toLocaleString("es-AR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-
-const PAY_LABEL = {
-  usd_eur: "Paga en USD/EUR",
-  otra: "Sueldo publicado",
-  sin_informar: "Sueldo sin informar"
-} as const;
-
 type Tab = "ofertas" | "guardadas" | "historial" | "perfil";
-const NAV: { id: Tab; label: string; icon: typeof Search }[] = [
-  { id: "ofertas", label: "Oportunidades", icon: LayoutGrid },
-  { id: "guardadas", label: "Guardadas", icon: Heart },
-  { id: "historial", label: "Postulaciones", icon: Send },
-  { id: "perfil", label: "Perfil y CV", icon: Settings2 }
+const NAV_ITEMS: { id: Tab; icon: typeof Search }[] = [
+  { id: "ofertas", icon: LayoutGrid },
+  { id: "guardadas", icon: Heart },
+  { id: "historial", icon: Send },
+  { id: "perfil", icon: Settings2 }
 ];
 
 const STACK_PRESETS: { label: string; headline: string; primarySkills: string[]; bonusSkills: string[]; categories: Category[] }[] = [
   { label: "React / Node / TS", headline: "Full Stack TypeScript Engineer", primarySkills: ["TypeScript", "React", "Node.js"], bonusSkills: ["Next.js", "PostgreSQL", "AWS"], categories: ["fullstack", "frontend", "backend"] },
   { label: ".NET / C# / SQL", headline: "Senior .NET Backend Engineer", primarySkills: [".NET", "C#", "SQL Server"], bonusSkills: ["Azure", "Fintech", "LLM"], categories: ["backend", "fullstack", "datos", "ia"] },
-  { label: "Python / IA / Data", headline: "Python & AI Engineer", primarySkills: ["Python", "LLM", "FastAPI"], bonusSkills: ["PyTorch", "RAG", "Docker", "PostgreSQL"], categories: ["ia", "backend", "datos"] },
+  { label: "Python / AI / Data", headline: "Python & AI Engineer", primarySkills: ["Python", "LLM", "FastAPI"], bonusSkills: ["PyTorch", "RAG", "Docker", "PostgreSQL"], categories: ["ia", "backend", "datos"] },
   { label: "Java / Spring", headline: "Senior Java Backend Engineer", primarySkills: ["Java", "Spring", "Spring Boot"], bonusSkills: ["Kafka", "Kubernetes", "PostgreSQL"], categories: ["backend", "fullstack"] },
   { label: "DevOps / Cloud", headline: "DevOps / SRE Engineer", primarySkills: ["Kubernetes", "Terraform", "AWS"], bonusSkills: ["Docker", "CI/CD", "Linux", "Go"], categories: ["devops", "backend"] },
   { label: "Mobile", headline: "Mobile Engineer", primarySkills: ["React Native", "Swift", "Kotlin"], bonusSkills: ["TypeScript", "Flutter", "GraphQL"], categories: ["mobile", "frontend"] }
 ];
-
-const regionsLabel = (s: Settings) =>
-  [
-    s.remote && "Remoto",
-    s.localCountry.trim() && s.localCountry.trim(),
-    s.europe && "Europa",
-    s.latam && "LATAM",
-    s.usCanada && "EE.UU. / Canadá"
-  ].filter(Boolean).join(" + ") || "Sin regiones";
 
 const parseTags = (raw: string) =>
   [...new Set(raw.split(",").map(x => x.trim()).filter(Boolean))].slice(0, 25);
@@ -89,7 +74,21 @@ function saveGuestSettings(s: Settings) {
   }
 }
 
+function LanguageSwitch({ locale, onChange, ariaLabel }: { locale: Locale; onChange: (next: Locale) => void; ariaLabel: string }) {
+  return (
+    <div className="lang-switch" role="group" aria-label={ariaLabel}>
+      <button type="button" className={locale === "en" ? "active" : ""} aria-pressed={locale === "en"} onClick={() => onChange("en")}>
+        EN
+      </button>
+      <button type="button" className={locale === "es" ? "active" : ""} aria-pressed={locale === "es"} onClick={() => onChange("es")}>
+        ES
+      </button>
+    </div>
+  );
+}
+
 export default function Dashboard() {
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [data, setData] = useState<DashboardData | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -105,8 +104,24 @@ export default function Dashboard() {
   const [retry, setRetry] = useState<DeliveryInfo | null>(null);
   const [quickSkills, setQuickSkills] = useState("");
 
+  const t = MESSAGES[locale];
+
+  useEffect(() => {
+    setLocale(loadLocale());
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = MESSAGES[locale].docTitle;
+  }, [locale]);
+
+  function changeLocale(next: Locale) {
+    setLocale(next);
+    saveLocale(next);
+  }
+
   async function refresh() {
-    const result = await api<DashboardData>("dashboard");
+    const result = await api<DashboardData>("dashboard", "GET", undefined, t.genericError);
     setData(result);
     setQuickSkills(result.settings.primarySkills.join(", "));
     setShowAuth(false);
@@ -125,12 +140,13 @@ export default function Dashboard() {
         setQuickSkills(guest.settings.primarySkills.join(", "));
       })
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 9000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(""), 9000);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   async function runGuestSearch(overrideProfile?: Settings) {
@@ -154,7 +170,8 @@ export default function Dashboard() {
       const r = await api<{ state: string; jobs: Job[]; found: number; sources: string[]; detail: string }>(
         "public/search",
         "POST",
-        profile
+        profile,
+        t.genericError
       );
       setData(prev => {
         if (!prev) return prev;
@@ -179,9 +196,9 @@ export default function Dashboard() {
           ].slice(0, 12)
         };
       });
-      setToast(r.jobs.length ? `Encontramos ${r.jobs.length} ofertas compatibles con tu stack.` : "No hubo ofertas compatibles. Probá con otras tecnologías o regiones.");
+      setToast(r.jobs.length ? t.toast.guestFound(r.jobs.length) : t.toast.guestNone);
     } catch (e) {
-      setToast(e instanceof Error ? e.message : "No se pudo completar la búsqueda.");
+      setToast(e instanceof Error ? e.message : t.toast.searchError);
     } finally {
       setBusy(false);
     }
@@ -189,7 +206,7 @@ export default function Dashboard() {
 
   async function action(fn: () => Promise<unknown>, message: string) {
     if (data?.demo) {
-      setToast("Creá una cuenta o ingresá para guardar CVs, borradores y envíos en tu cuenta.");
+      setToast(t.toast.needAccount);
       return;
     }
     setBusy(true);
@@ -198,16 +215,19 @@ export default function Dashboard() {
       await refresh();
       setToast(message);
     } catch (e) {
-      setToast(e instanceof Error ? e.message : "No se pudo completar.");
+      setToast(e instanceof Error ? e.message : t.toast.actionError);
     } finally {
       setBusy(false);
     }
   }
 
-  if (loading) return <div className="loading"><Sparkles size={32} /><p>Preparando tus oportunidades…</p></div>;
+  if (loading) return <div className="loading"><Sparkles size={32} /><p>{t.loading}</p></div>;
   if (showAuth || !data) {
     return (
       <AuthScreen
+        locale={locale}
+        t={t}
+        onChangeLocale={changeLocale}
         onAuth={refresh}
         onGuest={() => {
           const guest = data || loadGuestData();
@@ -222,6 +242,7 @@ export default function Dashboard() {
   const saved = data.jobs.filter(j => j.status === "guardada").length;
   const fresh = data.jobs.filter(j => j.status === "nueva").length;
   const sent = data.deliveries.filter(d => d.kind === "application" && d.state === "sent").length;
+  const searchLocale = locale === "es" ? "es" : "en";
   const filtered = data.jobs.filter(
     j =>
       j.status !== "descartada" &&
@@ -229,14 +250,14 @@ export default function Dashboard() {
       (category === "todas" || j.category === category) &&
       (zone === "todas" || j.area === zone) &&
       (!hardOnly || j.pay === "usd_eur") &&
-      `${j.title} ${j.company} ${j.location}`.toLocaleLowerCase("es").includes(query.toLocaleLowerCase("es"))
+      `${j.title} ${j.company} ${j.location}`.toLocaleLowerCase(searchLocale).includes(query.toLocaleLowerCase(searchLocale))
   );
   const latest = data.runs[0];
-  const firstName = data.settings.name.split(" ")[0] || "Hola";
+  const firstName = data.settings.name.split(" ")[0] || t.pageHead.greetingFallback;
   const primarySearchTerm = encodeURIComponent(data.settings.primarySkills[0] || "software developer");
   const stackEyebrow = data.settings.primarySkills.length
     ? data.settings.primarySkills.slice(0, 5).join(" · ")
-    : "PERFIL IT CONFIGURABLE";
+    : t.pageHead.defaultEyebrow;
 
   return (
     <div className="shell">
@@ -244,12 +265,12 @@ export default function Dashboard() {
         <a href="/" className="brand">
           <span className="brand-icon"><Code size={21} /></span>open<span className="brand-light">jobs</span><span className="brand-dot">.</span>
         </a>
-        <div className="workspace-label">TU ESPACIO IT</div>
-        <nav aria-label="Principal">
-          {NAV.map(n => (
+        <div className="workspace-label">{t.nav.workspace}</div>
+        <nav aria-label={t.nav.ariaLabel}>
+          {NAV_ITEMS.map(n => (
             <button key={n.id} className={`nav-item ${tab === n.id ? "active" : ""}`} onClick={() => setTab(n.id)}>
               <n.icon size={19} />
-              {n.label}
+              {t.nav[n.id]}
               {n.id === "guardadas" && saved > 0 && <span className="nav-count">{saved}</span>}
             </button>
           ))}
@@ -257,25 +278,25 @@ export default function Dashboard() {
         <div className="sidebar-bottom">
           <div className="care-note">
             <ShieldCheck size={20} />
-            <strong>Datos cifrados por usuario.</strong>
-            <p>Tu perfil, email, CVs y borradores se guardan cifrados (AES-256-GCM); nadie puede verlos en texto plano y nada se envía sin tu aprobación.</p>
+            <strong>{t.sidebar.careTitle}</strong>
+            <p>{t.sidebar.careBody}</p>
           </div>
           <div className="user-row">
             <span className="avatar">{(firstName[0] || "U").toUpperCase()}</span>
             <div>
-              <strong>{data.demo ? "Modo sin registro" : data.settings.name}</strong>
-              <small>{data.settings.headline || "Perfil IT"}</small>
+              <strong>{data.demo ? t.sidebar.guestMode : data.settings.name}</strong>
+              <small>{data.settings.headline || t.sidebar.defaultHeadline}</small>
             </div>
             {data.demo ? (
-              <button className="icon-button" aria-label="Ingresar o crear cuenta" title="Ingresar o crear cuenta" onClick={() => setShowAuth(true)}>
+              <button className="icon-button" aria-label={t.sidebar.signInOrUp} title={t.sidebar.signInOrUp} onClick={() => setShowAuth(true)}>
                 <ChevronRight size={17} />
               </button>
             ) : (
               <button
                 className="icon-button"
-                aria-label="Cerrar sesión"
+                aria-label={t.sidebar.logout}
                 onClick={async () => {
-                  await api("auth/logout", "POST");
+                  await api("auth/logout", "POST", undefined, t.genericError);
                   const guest = loadGuestData();
                   setData(guest);
                   setQuickSkills(guest.settings.primarySkills.join(", "));
@@ -290,15 +311,18 @@ export default function Dashboard() {
 
       <main className="main">
         <header className="topbar">
-          <span><span className="live-dot" />{data.settings.remote ? "Remoto primero" : "Búsqueda personalizada"}</span>
-          <span className="topbar-place"><Globe size={14} /> {regionsLabel(data.settings)}</span>
+          <span><span className="live-dot" />{data.settings.remote ? t.topbar.remoteFirst : t.topbar.customSearch}</span>
+          <div className="topbar-right">
+            <span className="topbar-place"><Globe size={14} /> {formatRegions(data.settings, locale)}</span>
+            <LanguageSwitch locale={locale} onChange={changeLocale} ariaLabel={t.languageLabel} />
+          </div>
         </header>
 
         {data.demo && (
           <div className="demo-banner">
             <Sparkles size={17} />
-            <span><strong>Búsqueda libre sin registro.</strong> Elegí tu stack y buscá ofertas reales ahora mismo. Si creás una cuenta, todos tus datos, CVs y borradores se guardan cifrados por usuario (AES-256-GCM) para que nadie pueda verlos.</span>
-            <button onClick={() => setShowAuth(true)}>Ingresar / Crear cuenta <ChevronRight size={14} /></button>
+            <span><strong>{t.demoBanner.title}</strong> {t.demoBanner.body}</span>
+            <button onClick={() => setShowAuth(true)}>{t.demoBanner.cta} <ChevronRight size={14} /></button>
           </div>
         )}
 
@@ -307,21 +331,21 @@ export default function Dashboard() {
             <p className="eyebrow"><Sun size={15} /> {stackEyebrow}</p>
             <h1>
               {tab === "perfil"
-                ? "Perfil IT, stack y CV."
+                ? t.pageHead.titleProfile
                 : tab === "historial"
-                ? "Postulaciones y búsquedas."
+                ? t.pageHead.titleHistory
                 : tab === "guardadas"
-                ? "Las que te interesaron."
+                ? t.pageHead.titleSaved
                 : data.demo
-                ? "Buscá tu próximo proyecto IT."
-                : `Tu próximo proyecto, ${firstName}.`}
+                ? t.pageHead.titleGuest
+                : t.pageHead.titleUser(firstName)}
             </h1>
             <p className="subtitle">
               {tab === "perfil"
-                ? "Configurá tus tecnologías, seniority, regiones y CV."
+                ? t.pageHead.subProfile
                 : tab === "historial"
-                ? "Revisá tus envíos y el estado de las búsquedas."
-                : "Ordenadas automáticamente según tu stack, seniority y regiones."}
+                ? t.pageHead.subHistory
+                : t.pageHead.subDefault}
             </p>
           </div>
           {(tab === "ofertas" || tab === "guardadas") && (
@@ -336,14 +360,14 @@ export default function Dashboard() {
                   runGuestSearch(next);
                 } else {
                   action(async () => {
-                    const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST");
-                    if (r.state !== "completed") throw new Error(r.detail || "La búsqueda no se completó. Revisá el historial.");
-                  }, "Búsqueda terminada. Las nuevas oportunidades ya están en el panel.");
+                    const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
+                    if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
+                  }, t.toast.searchDone);
                 }
               }}
             >
               {busy ? <Loader2 className="spin" size={17} /> : <Search size={17} />}
-              Buscar ahora
+              {t.pageHead.searchNow}
             </button>
           )}
         </div>
@@ -352,23 +376,24 @@ export default function Dashboard() {
           <Profile
             data={data}
             busy={busy}
+            t={t}
             onAction={action}
             onGuestSave={next => {
               saveGuestSettings(next);
               setData(prev => (prev ? { ...prev, settings: next } : prev));
               setQuickSkills(next.primarySkills.join(", "));
-              setToast("Perfil guardado en este navegador. Ya podés buscar ofertas.");
+              setToast(t.toast.guestProfileSaved);
             }}
           />
         ) : tab === "historial" ? (
-          <History data={data} onRetry={setRetry} />
+          <History data={data} locale={locale} t={t} onRetry={setRetry} />
         ) : (
           <>
             {data.demo && tab === "ofertas" && (
-              <section className="quick-search-card" aria-label="Búsqueda rápida por stack">
+              <section className="quick-search-card" aria-label={t.quickSearch.ariaLabel}>
                 <div className="quick-search-head">
-                  <strong>Elegí tu stack y buscá sin registrarte</strong>
-                  <small>Consulta en vivo en Jobicy, Remotive y Arbeitnow</small>
+                  <strong>{t.quickSearch.title}</strong>
+                  <small>{t.quickSearch.subtitle}</small>
                 </div>
                 <div className="preset-row">
                   {STACK_PRESETS.map(p => (
@@ -399,13 +424,13 @@ export default function Dashboard() {
                   }}
                 >
                   <input
-                    aria-label="Tecnologías principales"
+                    aria-label={t.quickSearch.skillsAria}
                     value={quickSkills}
                     onChange={e => setQuickSkills(e.target.value)}
-                    placeholder="Ej. TypeScript, React, Node.js (o Python, .NET, Java...)"
+                    placeholder={t.quickSearch.skillsPlaceholder}
                   />
                   <select
-                    aria-label="Seniority"
+                    aria-label={t.quickSearch.seniorityAria}
                     value={data.settings.seniority}
                     onChange={e => {
                       const next: Settings = { ...data.settings, seniority: e.target.value as Seniority };
@@ -413,36 +438,36 @@ export default function Dashboard() {
                       setData(prev => (prev ? { ...prev, settings: next } : prev));
                     }}
                   >
-                    {SENIORITIES.map(lvl => <option key={lvl} value={lvl}>{SENIORITY_NAMES[lvl]}</option>)}
+                    {SENIORITIES.map(lvl => <option key={lvl} value={lvl}>{t.seniorities[lvl]}</option>)}
                   </select>
                   <button className="button primary" disabled={busy}>
                     {busy ? <Loader2 className="spin" size={16} /> : <Search size={16} />}
-                    Buscar trabajos
+                    {t.quickSearch.submit}
                   </button>
                 </form>
               </section>
             )}
-            <section className="stats" aria-label="Resumen">
-              <Stat icon={<BriefcaseBusiness size={21} />} value={fresh} label="oportunidades nuevas" color="sage" />
-              <Stat icon={<Heart size={21} />} value={saved} label="guardadas para después" color="peach" />
-              <Stat icon={<Send size={21} />} value={sent} label="postulaciones enviadas" color="lavender" />
+            <section className="stats" aria-label={t.stats.ariaLabel}>
+              <Stat icon={<BriefcaseBusiness size={21} />} value={fresh} label={t.stats.fresh} color="sage" />
+              <Stat icon={<Heart size={21} />} value={saved} label={t.stats.saved} color="peach" />
+              <Stat icon={<Send size={21} />} value={sent} label={t.stats.sent} color="lavender" />
             </section>
 
             <div className="content-grid">
               <section className="offers-section">
                 <div className="section-title">
                   <div>
-                    <h2>{tab === "guardadas" ? "Tu selección" : "Oportunidades para vos"}</h2>
-                    <p>Ordenadas por modalidad, stack y moneda de pago.</p>
+                    <h2>{tab === "guardadas" ? t.offers.titleSaved : t.offers.titleDefault}</h2>
+                    <p>{t.offers.subtitle}</p>
                   </div>
-                  <span className="result-count">{filtered.length} {filtered.length === 1 ? "oferta" : "ofertas"}</span>
+                  <span className="result-count">{t.offers.count(filtered.length)}</span>
                 </div>
 
-                <div className="filter-tabs" role="group" aria-label="Categoría">
-                  <button className={category === "todas" ? "selected" : ""} onClick={() => setCategory("todas")}>Todas</button>
+                <div className="filter-tabs" role="group" aria-label={t.offers.categoryAria}>
+                  <button className={category === "todas" ? "selected" : ""} onClick={() => setCategory("todas")}>{t.offers.allCategories}</button>
                   {data.settings.categories.map(c => (
                     <button key={c} className={category === c ? "selected" : ""} onClick={() => setCategory(c)}>
-                      {CATEGORY_NAMES[c]}
+                      {t.categories[c]}
                     </button>
                   ))}
                 </div>
@@ -451,21 +476,21 @@ export default function Dashboard() {
                   <label className="search-field">
                     <Search size={16} />
                     <input
-                      aria-label="Buscar en ofertas"
+                      aria-label={t.offers.searchAria}
                       value={query}
                       onChange={e => setQuery(e.target.value)}
-                      placeholder="Puesto, empresa o ubicación"
+                      placeholder={t.offers.searchPlaceholder}
                     />
                   </label>
-                  <select aria-label="Filtrar por región" value={zone} onChange={e => setZone(e.target.value as Area | "todas")}>
-                    <option value="todas">Todas las regiones</option>
-                    {AREAS.map(a => <option key={a}>{a}</option>)}
+                  <select aria-label={t.offers.regionAria} value={zone} onChange={e => setZone(e.target.value as Area | "todas")}>
+                    <option value="todas">{t.offers.allRegions}</option>
+                    {AREAS.map(a => <option key={a} value={a}>{t.areas[a]}</option>)}
                   </select>
                 </div>
 
                 <label className="checkbox compact">
                   <input type="checkbox" checked={hardOnly} onChange={e => setHardOnly(e.target.checked)} />
-                  Sólo ofertas que indican pago en USD o EUR
+                  {t.offers.hardCurrencyOnly}
                 </label>
 
                 <div className="job-list">
@@ -474,36 +499,38 @@ export default function Dashboard() {
                       <JobCard
                         key={j.id}
                         job={j}
+                        locale={locale}
+                        t={t}
                         onOpen={() => setSelected(j)}
                         disabled={busy}
                         onSave={() => {
                           if (data.demo) {
                             setData(prev => prev ? { ...prev, jobs: prev.jobs.map(x => x.id === j.id ? { ...x, status: x.status === "guardada" ? "nueva" : "guardada" } : x) } : prev);
-                            setToast(j.status === "guardada" ? "Quitada de guardadas." : "Oferta guardada en esta sesión.");
+                            setToast(j.status === "guardada" ? t.toast.unsaved : t.toast.savedGuest);
                             return;
                           }
                           action(
-                            () => api(`jobs/${j.id}`, "PATCH", { status: j.status === "guardada" ? "nueva" : "guardada" }),
-                            j.status === "guardada" ? "Quitada de guardadas." : "Oferta guardada."
+                            () => api(`jobs/${j.id}`, "PATCH", { status: j.status === "guardada" ? "nueva" : "guardada" }, t.genericError),
+                            j.status === "guardada" ? t.toast.unsaved : t.toast.saved
                           );
                         }}
                         onDiscard={() => {
                           if (data.demo) {
                             setData(prev => prev ? { ...prev, jobs: prev.jobs.map(x => x.id === j.id ? { ...x, status: "descartada" } : x) } : prev);
-                            setToast("Oferta descartada.");
+                            setToast(t.toast.discarded);
                             return;
                           }
-                          action(() => api(`jobs/${j.id}`, "PATCH", { status: "descartada" }), "Oferta descartada.");
+                          action(() => api(`jobs/${j.id}`, "PATCH", { status: "descartada" }, t.genericError), t.toast.discarded);
                         }}
                       />
                     ))
                   ) : (
-                    <Empty hasJobs={data.jobs.length > 0} demo={!!data.demo} categories={data.settings.categories} />
+                    <Empty hasJobs={data.jobs.length > 0} demo={!!data.demo} categories={data.settings.categories} t={t} />
                   )}
                 </div>
 
                 <button className="add-offer" onClick={() => setShowImport(true)}>
-                  <Plus size={16} /> ¿Encontraste una oferta en LinkedIn u otro sitio? Agregala con su enlace
+                  <Plus size={16} /> {t.offers.addOffer}
                 </button>
               </section>
 
@@ -511,47 +538,48 @@ export default function Dashboard() {
                 <div className="daily-card">
                   <div className="daily-top">
                     <span className="sun-icon"><Sun size={24} /></span>
-                    <span className="mini-label">BÚSQUEDA DIARIA</span>
+                    <span className="mini-label">{t.rightRail.dailyLabel}</span>
                   </div>
-                  <h2>Una vez por día.<br />Sin repetidos.</h2>
-                  <div className="schedule-time">{data.searchTime}<span>horario programado</span></div>
-                  <p>Fuentes: {data.sources.length ? data.sources.join(", ") : "ninguna habilitada"}.</p>
+                  <h2>{t.rightRail.dailyTitleLine1}<br />{t.rightRail.dailyTitleLine2}</h2>
+                  <div className="schedule-time">{data.searchTime}<span>{t.rightRail.scheduleLabel}</span></div>
+                  <p>{t.rightRail.sourcesPrefix} {data.sources.length ? data.sources.join(", ") : t.rightRail.sourcesNone}.</p>
                   <div className="daily-state">
                     <span className={`live-dot ${data.ready.search ? "" : "muted"}`} />
-                    {data.ready.search ? "Búsqueda programada habilitada" : "Pendiente de configurar"}
+                    {data.ready.search ? t.rightRail.dailyEnabled : t.rightRail.dailyPending}
                   </div>
-                  <small>Cada cuenta tiene su propio historial y deduplicación.</small>
+                  <small>{t.rightRail.dailyNote}</small>
                 </div>
 
                 <div className="rail-card">
-                  <div className="rail-heading"><Bell size={18} /><h3>Las novedades, a tu email</h3></div>
+                  <div className="rail-heading"><Bell size={18} /><h3>{t.rightRail.alertsTitle}</h3></div>
                   <p>
                     {data.settings.alertsEnabled && data.ready.mail
-                      ? `Alertas autorizadas a ${data.settings.email}.`
-                      : "Activá las alertas cuando quieras. Cada postulación se aprueba por separado."}
+                      ? t.rightRail.alertsAuthorized(data.settings.email)
+                      : t.rightRail.alertsHint}
                   </p>
-                  <button className="text-button" onClick={() => setTab("perfil")}>Configurar perfil y alertas <ChevronRight size={15} /></button>
+                  <button className="text-button" onClick={() => setTab("perfil")}>{t.rightRail.alertsCta} <ChevronRight size={15} /></button>
                 </div>
 
                 <div className="rail-card sources">
-                  <h3>También podés explorar</h3>
-                  <p>Se abren en cada sitio usando tu stack principal. Si te interesa un aviso, agregalo con su enlace.</p>
-                  <SourceLink href={`https://www.linkedin.com/jobs/search/?keywords=${primarySearchTerm}&f_WT=2`}>LinkedIn (remoto)</SourceLink>
-                  <SourceLink href="https://www.getonbrd.com/jobs">Get on Board (LATAM)</SourceLink>
-                  <SourceLink href={`https://weworkremotely.com/remote-jobs/search?term=${primarySearchTerm}`}>We Work Remotely</SourceLink>
-                  <SourceLink href={`https://www.google.com/search?q=${primarySearchTerm}+remote+jobs&ibp=htl;jobs`}>Google Jobs</SourceLink>
+                  <h3>{t.rightRail.exploreTitle}</h3>
+                  <p>{t.rightRail.exploreBody}</p>
+                  <SourceLink href={`https://www.linkedin.com/jobs/search/?keywords=${primarySearchTerm}&f_WT=2`}>{t.rightRail.linkedinRemote}</SourceLink>
+                  <SourceLink href="https://www.getonbrd.com/jobs">{t.rightRail.getOnBoard}</SourceLink>
+                  <SourceLink href={`https://weworkremotely.com/remote-jobs/search?term=${primarySearchTerm}`}>{t.rightRail.weWorkRemotely}</SourceLink>
+                  <SourceLink href={`https://www.google.com/search?q=${primarySearchTerm}+remote+jobs&ibp=htl;jobs`}>{t.rightRail.googleJobs}</SourceLink>
                 </div>
 
                 <div className="last-check">
                   <Clock3 size={14} />
                   <span>
                     {latest
-                      ? `Última búsqueda: ${date(latest.started_at)} · ${
-                          latest.state === "completed" ? "completada" :
-                          latest.state === "partial" ? "parcial" :
-                          latest.state === "running" ? "en curso / revisar" : "fallida"
-                        }`
-                      : "Todavía no se ejecutó la primera búsqueda."}
+                      ? t.rightRail.lastCheck(
+                          formatDate(latest.started_at, locale),
+                          latest.state === "completed" ? t.rightRail.runState.completed :
+                          latest.state === "partial" ? t.rightRail.runState.partial :
+                          latest.state === "running" ? t.rightRail.runState.running : t.rightRail.runState.failed
+                        )
+                      : t.rightRail.lastCheckNone}
                   </span>
                 </div>
               </aside>
@@ -561,15 +589,15 @@ export default function Dashboard() {
 
         <footer>
           <Code size={14} />
-          <span>Stack configurable. Vos aprobás cada envío.</span>
-          <span className="footer-right">Datos personales, CVs y borradores cifrados por usuario (AES-256-GCM)</span>
+          <span>{t.footer.left}</span>
+          <span className="footer-right">{t.footer.right}</span>
         </footer>
       </main>
 
       {toast && (
         <div className="toast" role="status">
           <span>{toast}</span>
-          <button className="icon-button" onClick={() => setToast("")} aria-label="Cerrar mensaje"><X size={16} /></button>
+          <button className="icon-button" onClick={() => setToast("")} aria-label={t.toast.closeAria}><X size={16} /></button>
         </div>
       )}
 
@@ -577,12 +605,14 @@ export default function Dashboard() {
         <DraftModal
           job={selected}
           data={data}
+          locale={locale}
+          t={t}
           onClose={() => setSelected(null)}
           onOpenAuth={() => { setSelected(null); setShowAuth(true); }}
           onDone={async () => {
             await refresh();
             setSelected(null);
-            setToast("Postulación confirmada por el proveedor. Podés verla en Postulaciones.");
+            setToast(t.toast.applicationConfirmed);
           }}
           onError={setToast}
         />
@@ -592,34 +622,35 @@ export default function Dashboard() {
         <ImportModal
           demo={!!data.demo}
           skills={data.settings.primarySkills}
+          t={t}
           onClose={() => setShowImport(false)}
           onSave={async body => {
-            await action(() => api("jobs/import", "POST", body), "Aviso procesado. Si ya existía, conservamos una sola copia.");
+            await action(() => api("jobs/import", "POST", body, t.genericError), t.toast.importDone);
             setShowImport(false);
           }}
         />
       )}
 
       {retry && (
-        <Modal title="Revisar el mismo envío" onClose={() => setRetry(null)}>
+        <Modal title={t.retryModal.title} closeAria={t.modal.closeAria} onClose={() => setRetry(null)}>
           <div className="review-box">
-            <p><strong>Para:</strong> {retry.payload.to.join(", ")}</p>
-            <p><strong>Asunto:</strong> {retry.payload.subject}</p>
+            <p><strong>{t.retryModal.to}</strong> {retry.payload.to.join(", ")}</p>
+            <p><strong>{t.retryModal.subject}</strong> {retry.payload.subject}</p>
             <pre>{retry.payload.text}</pre>
-            {retry.payload.cvId && <a href={`/api/cvs/${retry.payload.cvId}`} target="_blank" rel="noreferrer">Descargar el CV aprobado</a>}
+            {retry.payload.cvId && <a href={`/api/cvs/${retry.payload.cvId}`} target="_blank" rel="noreferrer">{t.retryModal.downloadCv}</a>}
           </div>
-          <p className="help">Se conserva exactamente el envío original. Sólo se permite reintentar dentro de las primeras 23 horas y después de 2 minutos.</p>
+          <p className="help">{t.retryModal.help}</p>
           <button
             className="button primary"
             disabled={busy}
             onClick={() =>
               action(async () => {
-                await api(`deliveries/${retry.id}/retry`, "POST", { consent: "REINTENTAR EL MISMO ENVIO" });
+                await api(`deliveries/${retry.id}/retry`, "POST", { consent: "RETRY THE SAME DELIVERY" }, t.genericError);
                 setRetry(null);
-              }, "Envío confirmado.")
+              }, t.toast.retryConfirmed)
             }
           >
-            Confirmo reintentar este envío
+            {t.retryModal.confirmBtn}
           </button>
         </Modal>
       )}
@@ -627,7 +658,19 @@ export default function Dashboard() {
   );
 }
 
-function AuthScreen({ onAuth, onGuest }: { onAuth: () => Promise<unknown>; onGuest: () => void }) {
+function AuthScreen({
+  locale,
+  t,
+  onChangeLocale,
+  onAuth,
+  onGuest
+}: {
+  locale: Locale;
+  t: Messages;
+  onChangeLocale: (next: Locale) => void;
+  onAuth: () => Promise<unknown>;
+  onGuest: () => void;
+}) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -641,13 +684,13 @@ function AuthScreen({ onAuth, onGuest }: { onAuth: () => Promise<unknown>; onGue
     setError("");
     try {
       if (mode === "register") {
-        await api("auth/register", "POST", { name, email, password });
+        await api("auth/register", "POST", { name, email, password }, t.genericError);
       } else {
-        await api("auth/login", "POST", { email, password });
+        await api("auth/login", "POST", { email, password }, t.genericError);
       }
       await onAuth();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo completar el acceso.");
+      setError(e instanceof Error ? e.message : t.auth.authError);
     } finally {
       setBusy(false);
     }
@@ -657,39 +700,42 @@ function AuthScreen({ onAuth, onGuest }: { onAuth: () => Promise<unknown>; onGue
     <main className="login-page">
       <div className="login-illustration">
         <span className="login-sparkle"><Code size={36} /></span>
-        <p className="eyebrow">OPENJOBS · PLATAFORMA IT MULTI-USUARIO</p>
-        <h1>Tu búsqueda<br />laboral IT,<br /><em>a tu medida.</em></h1>
-        <p>Elegí tu stack, seniority y regiones. Filtrá ruido automáticamente,<br />redactá cartas con IA desde tu CV real y aprobá cada envío.</p>
+        <p className="eyebrow">{t.auth.eyebrow}</p>
+        <h1>{t.auth.heroLine1}<br />{t.auth.heroLine2}<br /><em>{t.auth.heroEm}</em></h1>
+        <p>{t.auth.heroBodyLine1}<br />{t.auth.heroBodyLine2}</p>
         <div className="login-tags">
-          <span><Globe size={14} /> Stack y regiones configurables</span>
-          <span><ShieldCheck size={14} /> Datos y CVs cifrados por usuario (AES-256-GCM)</span>
-          <span><WandSparkles size={14} /> Borradores con IA</span>
+          <span><Globe size={14} /> {t.auth.tagStack}</span>
+          <span><ShieldCheck size={14} /> {t.auth.tagEncrypted}</span>
+          <span><WandSparkles size={14} /> {t.auth.tagAi}</span>
         </div>
       </div>
 
       <section className="login-panel">
-        <div className="brand"><span className="brand-icon"><Code size={21} /></span>open<span className="brand-light">jobs</span><span className="brand-dot">.</span></div>
-        <h2>{mode === "login" ? "Bienvenido." : "Creá tu cuenta."}</h2>
-        <p>{mode === "login" ? "Ingresá con tu cuenta para ver tus oportunidades." : "Configurá tu perfil IT y empezá a buscar en minutos."}</p>
+        <div className="auth-top">
+          <div className="brand"><span className="brand-icon"><Code size={21} /></span>open<span className="brand-light">jobs</span><span className="brand-dot">.</span></div>
+          <LanguageSwitch locale={locale} onChange={onChangeLocale} ariaLabel={t.languageLabel} />
+        </div>
+        <h2>{mode === "login" ? t.auth.loginTitle : t.auth.registerTitle}</h2>
+        <p>{mode === "login" ? t.auth.loginSub : t.auth.registerSub}</p>
 
         <div className="auth-switch" role="tablist">
-          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>Ingresar</button>
-          <button type="button" className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>Crear cuenta</button>
+          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>{t.auth.tabLogin}</button>
+          <button type="button" className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>{t.auth.tabRegister}</button>
         </div>
 
         <form onSubmit={submit}>
           {mode === "register" && (
             <label>
-              Nombre y apellido
-              <input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder="Ej. Ana Gómez" />
+              {t.auth.nameLabel}
+              <input required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder={t.auth.namePlaceholder} />
             </label>
           )}
           <label>
-            Email
-            <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="tu@email.com" />
+            {t.auth.emailLabel}
+            <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder={t.auth.emailPlaceholder} />
           </label>
           <label>
-            Contraseña
+            {t.auth.passwordLabel}
             <input
               type="password"
               autoComplete={mode === "register" ? "new-password" : "current-password"}
@@ -698,20 +744,20 @@ function AuthScreen({ onAuth, onGuest }: { onAuth: () => Promise<unknown>; onGue
               maxLength={256}
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder={mode === "register" ? "Mínimo 8 caracteres" : "Ingresá tu contraseña"}
+              placeholder={mode === "register" ? t.auth.passwordPlaceholderNew : t.auth.passwordPlaceholderCurrent}
             />
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="button primary full" disabled={busy}>
             {busy ? <Loader2 className="spin" size={17} /> : <ChevronRight size={17} />}
-            {mode === "login" ? "Entrar" : "Crear cuenta y entrar"}
+            {mode === "login" ? t.auth.submitLogin : t.auth.submitRegister}
           </button>
         </form>
 
         <button type="button" className="text-button demo-link" onClick={onGuest}>
-          Buscar trabajos sin registrarse <ChevronRight size={15} />
+          {t.auth.guestCta} <ChevronRight size={15} />
         </button>
-        <p className="help"><strong>Privacidad real:</strong> tu nombre, email, perfil, CVs y borradores se guardan cifrados con clave única por usuario (AES-256-GCM) y nunca en texto plano.</p>
+        <p className="help"><strong>{t.auth.privacyTitle}</strong> {t.auth.privacyBody}</p>
       </section>
     </main>
   );
@@ -725,7 +771,7 @@ function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={15} /></a>;
 }
 
-function Empty({ hasJobs, demo, categories }: { hasJobs: boolean; demo: boolean; categories: Category[] }) {
+function Empty({ hasJobs, demo, categories, t }: { hasJobs: boolean; demo: boolean; categories: Category[]; t: Messages }) {
   return (
     <div className="empty">
       <div className="empty-art">
@@ -735,33 +781,49 @@ function Empty({ hasJobs, demo, categories }: { hasJobs: boolean; demo: boolean;
         <span className="empty-check"><Check size={19} /></span>
         <Sparkles className="empty-star" size={23} />
       </div>
-      <p className="eyebrow">PERFIL IT PERSONALIZADO</p>
-      <h3>{hasJobs ? "Probá con otros filtros." : "Las oportunidades aparecen acá."}</h3>
+      <p className="eyebrow">{t.offers.emptyEyebrow}</p>
+      <h3>{hasJobs ? t.offers.emptyHasJobsTitle : t.offers.emptyNoJobsTitle}</h3>
       <p>
         {hasJobs
-          ? "No hay ofertas que coincidan con esta selección."
+          ? t.offers.emptyHasJobsBody
           : demo
-          ? "Elegí una plantilla o escribí tus tecnologías arriba y apretá «Buscar trabajos» para ver ofertas reales al instante."
-          : "Ajustá tu stack en Perfil y CV, cargá tu currículum y ejecutá la primera búsqueda."}
+          ? t.offers.emptyGuestBody
+          : t.offers.emptyUserBody}
       </p>
-      <div className="empty-areas">{categories.map(c => <span key={c}>{CATEGORY_NAMES[c]}</span>)}</div>
+      <div className="empty-areas">{categories.map(c => <span key={c}>{t.categories[c]}</span>)}</div>
     </div>
   );
 }
 
-function JobCard({ job: j, onOpen, onSave, onDiscard, disabled }: { job: Job; onOpen: () => void; onSave: () => void; onDiscard: () => void; disabled: boolean }) {
+function JobCard({
+  job: j,
+  locale,
+  t,
+  onOpen,
+  onSave,
+  onDiscard,
+  disabled
+}: {
+  job: Job;
+  locale: Locale;
+  t: Messages;
+  onOpen: () => void;
+  onSave: () => void;
+  onDiscard: () => void;
+  disabled: boolean;
+}) {
   return (
     <article className="job-card">
       <div className="job-top">
         <span>
-          <span className={`category-pill ${j.category}`}>{CATEGORY_NAMES[j.category]}</span>
-          <span className={`area-pill ${j.area}`}>{j.area}</span>
+          <span className={`category-pill ${j.category}`}>{t.categories[j.category]}</span>
+          <span className={`area-pill ${j.area}`}>{t.areas[j.area]}</span>
         </span>
         <span>
-          <button className="icon-button" aria-label="Descartar oferta" disabled={disabled} onClick={onDiscard}><X size={17} /></button>
+          <button className="icon-button" aria-label={t.jobCard.discardAria} disabled={disabled} onClick={onDiscard}><X size={17} /></button>
           <button
             className={`icon-button save-button ${j.status === "guardada" ? "saved" : ""}`}
-            aria-label={j.status === "guardada" ? "Quitar de guardadas" : "Guardar oferta"}
+            aria-label={j.status === "guardada" ? t.jobCard.unsaveAria : t.jobCard.saveAria}
             aria-pressed={j.status === "guardada"}
             disabled={disabled}
             onClick={onSave}
@@ -771,22 +833,34 @@ function JobCard({ job: j, onOpen, onSave, onDiscard, disabled }: { job: Job; on
         </span>
       </div>
       <h3>{j.title}</h3>
-      <p className="company">{j.company || "Empresa sin informar"}</p>
-      <p className="location"><MapPin size={14} />{j.location}<span>Puntaje {j.score}</span></p>
+      <p className="company">{j.company || t.jobCard.companyFallback}</p>
+      <p className="location"><MapPin size={14} />{j.location}<span>{t.jobCard.score(j.score)}</span></p>
       <div className="salary-row">
-        <strong>{j.salary || "Sueldo a consultar"}</strong>
-        <span className={`pay-pill ${j.pay}`}>{PAY_LABEL[j.pay]}</span>
+        <strong>{j.salary || t.jobCard.salaryFallback}</strong>
+        <span className={`pay-pill ${j.pay}`}>{t.payLabel[j.pay]}</span>
       </div>
-      {j.warnings.length > 0 && <p className="job-warning">{j.warnings[0]}</p>}
+      {j.warnings.length > 0 && <p className="job-warning">{translateWarning(j.warnings[0], locale)}</p>}
       <div className="job-bottom">
-        <span>{j.source} · {date(j.first_seen)}</span>
-        <button className="text-button" onClick={onOpen}>Ver y preparar <ArrowUpRight size={16} /></button>
+        <span>{j.source} · {formatDate(j.first_seen, locale)}</span>
+        <button className="text-button" onClick={onOpen}>{t.jobCard.viewAndPrepare} <ArrowUpRight size={16} /></button>
       </div>
     </article>
   );
 }
 
-function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; busy: boolean; onAction: (fn: () => Promise<unknown>, message: string) => Promise<void>; onGuestSave: (s: Settings) => void }) {
+function Profile({
+  data,
+  busy,
+  t,
+  onAction,
+  onGuestSave
+}: {
+  data: DashboardData;
+  busy: boolean;
+  t: Messages;
+  onAction: (fn: () => Promise<unknown>, message: string) => Promise<void>;
+  onGuestSave: (s: Settings) => void;
+}) {
   const [s, setS] = useState<Settings>(data.settings);
   const [primaryText, setPrimaryText] = useState(data.settings.primarySkills.join(", "));
   const [bonusText, setBonusText] = useState(data.settings.bonusSkills.join(", "));
@@ -819,7 +893,7 @@ function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; b
       onGuestSave(nextSettings);
       return;
     }
-    onAction(() => api("settings", "PUT", { ...nextSettings, alertConsent: consent }), "Perfil IT guardado.");
+    onAction(() => api("settings", "PUT", { ...nextSettings, alertConsent: consent }, t.genericError), t.toast.profileSaved);
   }
 
   return (
@@ -827,13 +901,13 @@ function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; b
       <section className="panel">
         <div className="section-title">
           <div>
-            <h2>Tu perfil y stack IT</h2>
-            <p>Usamos estas reglas para filtrar y puntuar ofertas.</p>
+            <h2>{t.profile.title}</h2>
+            <p>{t.profile.subtitle}</p>
           </div>
           <span className="avatar">{(s.name[0] || "U").toUpperCase()}</span>
         </div>
 
-        <p className="help"><strong>Plantillas rápidas de stack:</strong></p>
+        <p className="help"><strong>{t.profile.presetsTitle}</strong></p>
         <div className="preset-row">
           {STACK_PRESETS.map(p => (
             <button key={p.label} type="button" onClick={() => applyPreset(p)}>{p.label}</button>
@@ -841,79 +915,79 @@ function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; b
         </div>
 
         <form onSubmit={saveProfile}>
-          <label>Nombre<input required maxLength={100} value={s.name} onChange={e => setS({ ...s, name: e.target.value })} /></label>
-          <label>Rol / Titular<input maxLength={100} value={s.headline} placeholder="Ej. Senior Backend Engineer" onChange={e => setS({ ...s, headline: e.target.value })} /></label>
-          <label>Tu email (para respuestas y alertas)<input type="email" maxLength={254} value={s.email} placeholder="tu@email.com" onChange={e => setS({ ...s, email: e.target.value })} /></label>
-          <label>Teléfono (opcional)<input maxLength={50} value={s.phone} onChange={e => setS({ ...s, phone: e.target.value })} /></label>
-          <label>Resumen breve (plantilla sin IA)<textarea maxLength={600} rows={3} value={s.bio} placeholder="Ej. 6 años construyendo APIs y aplicaciones web en TypeScript, Node.js y PostgreSQL." onChange={e => setS({ ...s, bio: e.target.value })} /></label>
+          <label>{t.profile.nameLabel}<input required maxLength={100} value={s.name} onChange={e => setS({ ...s, name: e.target.value })} /></label>
+          <label>{t.profile.headlineLabel}<input maxLength={100} value={s.headline} placeholder={t.profile.headlinePlaceholder} onChange={e => setS({ ...s, headline: e.target.value })} /></label>
+          <label>{t.profile.emailLabel}<input type="email" maxLength={254} value={s.email} placeholder={t.profile.emailPlaceholder} onChange={e => setS({ ...s, email: e.target.value })} /></label>
+          <label>{t.profile.phoneLabel}<input maxLength={50} value={s.phone} onChange={e => setS({ ...s, phone: e.target.value })} /></label>
+          <label>{t.profile.bioLabel}<textarea maxLength={600} rows={3} value={s.bio} placeholder={t.profile.bioPlaceholder} onChange={e => setS({ ...s, bio: e.target.value })} /></label>
 
           <label>
-            Tecnologías principales (separadas por coma)
-            <input value={primaryText} onChange={e => setPrimaryText(e.target.value)} placeholder="Ej. TypeScript, Node.js, React" />
+            {t.profile.primarySkillsLabel}
+            <input value={primaryText} onChange={e => setPrimaryText(e.target.value)} placeholder={t.profile.primarySkillsPlaceholder} />
           </label>
           <label>
-            Tecnologías bonus (suman puntaje)
-            <input value={bonusText} onChange={e => setBonusText(e.target.value)} placeholder="Ej. PostgreSQL, AWS, Docker, Fintech" />
+            {t.profile.bonusSkillsLabel}
+            <input value={bonusText} onChange={e => setBonusText(e.target.value)} placeholder={t.profile.bonusSkillsPlaceholder} />
           </label>
           <label>
-            Palabras a excluir en títulos
-            <input value={excludeText} onChange={e => setExcludeText(e.target.value)} placeholder="Ej. QA, Tester, WordPress" />
+            {t.profile.excludeLabel}
+            <input value={excludeText} onChange={e => setExcludeText(e.target.value)} placeholder={t.profile.excludePlaceholder} />
           </label>
 
           <label>
-            Seniority buscado
+            {t.profile.seniorityLabel}
             <select value={s.seniority} onChange={e => setS({ ...s, seniority: e.target.value as Seniority })}>
-              {SENIORITIES.map(lvl => <option key={lvl} value={lvl}>{SENIORITY_NAMES[lvl]}</option>)}
+              {SENIORITIES.map(lvl => <option key={lvl} value={lvl}>{t.seniorities[lvl]}</option>)}
             </select>
           </label>
 
-          <p className="help"><strong>Categorías IT activas:</strong></p>
+          <p className="help"><strong>{t.profile.categoriesTitle}</strong></p>
           <div className="chip-grid">
             {CATEGORIES.map(c => (
               <button key={c} type="button" className={`chip-toggle ${s.categories.includes(c) ? "on" : ""}`} onClick={() => toggleCategory(c)}>
-                {CATEGORY_NAMES[c]}
+                {t.categories[c]}
               </button>
             ))}
           </div>
 
-          <p className="help"><strong>Modalidad y regiones:</strong></p>
-          <label className="checkbox"><input type="checkbox" checked={s.remote} onChange={e => setS({ ...s, remote: e.target.checked })} />Incluir puestos 100% remotos (siempre con prioridad)</label>
-          <label className="checkbox"><input type="checkbox" checked={s.europe} onChange={e => setS({ ...s, europe: e.target.checked })} />Incluir Europa (presencial / híbrido)</label>
-          <label className="checkbox"><input type="checkbox" checked={s.latam} onChange={e => setS({ ...s, latam: e.target.checked })} />Incluir Latinoamérica</label>
-          <label className="checkbox"><input type="checkbox" checked={s.usCanada} onChange={e => setS({ ...s, usCanada: e.target.checked })} />Incluir EE. UU. / Canadá</label>
-          <label>País o ciudad local (opcional)<input maxLength={80} value={s.localCountry} placeholder="Ej. Argentina, España, México, Madrid" onChange={e => setS({ ...s, localCountry: e.target.value })} /></label>
+          <p className="help"><strong>{t.profile.regionsTitle}</strong></p>
+          <label className="checkbox"><input type="checkbox" checked={s.remote} onChange={e => setS({ ...s, remote: e.target.checked })} />{t.profile.remoteCheck}</label>
+          <label className="checkbox"><input type="checkbox" checked={s.europe} onChange={e => setS({ ...s, europe: e.target.checked })} />{t.profile.europeCheck}</label>
+          <label className="checkbox"><input type="checkbox" checked={s.latam} onChange={e => setS({ ...s, latam: e.target.checked })} />{t.profile.latamCheck}</label>
+          <label className="checkbox"><input type="checkbox" checked={s.usCanada} onChange={e => setS({ ...s, usCanada: e.target.checked })} />{t.profile.usCanadaCheck}</label>
+          <label>{t.profile.localCountryLabel}<input maxLength={80} value={s.localCountry} placeholder={t.profile.localCountryPlaceholder} onChange={e => setS({ ...s, localCountry: e.target.value })} /></label>
 
-          <p className="help"><strong>Permisos de trabajo:</strong></p>
-          <label className="checkbox"><input type="checkbox" checked={s.euWorkPermit} onChange={e => setS({ ...s, euWorkPermit: e.target.checked })} />Tengo permiso de trabajo en la Unión Europea</label>
-          <label className="checkbox"><input type="checkbox" checked={s.usWorkPermit} onChange={e => setS({ ...s, usWorkPermit: e.target.checked })} />Tengo permiso de trabajo en EE. UU.</label>
+          <p className="help"><strong>{t.profile.permitsTitle}</strong></p>
+          <label className="checkbox"><input type="checkbox" checked={s.euWorkPermit} onChange={e => setS({ ...s, euWorkPermit: e.target.checked })} />{t.profile.euPermitCheck}</label>
+          <label className="checkbox"><input type="checkbox" checked={s.usWorkPermit} onChange={e => setS({ ...s, usWorkPermit: e.target.checked })} />{t.profile.usPermitCheck}</label>
 
-          <label className="checkbox"><input type="checkbox" checked={s.alertsEnabled} onChange={e => setS({ ...s, alertsEnabled: e.target.checked })} />Recibir un resumen por email con nuevas ofertas</label>
+          <label className="checkbox"><input type="checkbox" checked={s.alertsEnabled} onChange={e => setS({ ...s, alertsEnabled: e.target.checked })} />{t.profile.alertsCheck}</label>
           {s.alertsEnabled && (
             <label className="checkbox consent">
               <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-              Autorizo alertas al correo indicado. Cada postulación requiere otra aprobación.
+              {t.profile.alertsConsent}
             </label>
           )}
 
-          <button className="button primary" disabled={busy}>Guardar mi perfil</button>
+          <button className="button primary" disabled={busy}>{t.profile.saveBtn}</button>
         </form>
       </section>
 
       <section className="panel">
-        <h2>Tus CV</h2>
-        <p className="muted-text">Cargá hasta 3 variantes de tu CV en PDF o DOCX (general, internacional/inglés y especializado).</p>
+        <h2>{t.profile.cvsTitle}</h2>
+        <p className="muted-text">{t.profile.cvsSubtitle}</p>
         {CV_VARIANTS.map(c => {
           const cv = data.cvs.find(x => x.category === c);
           return (
             <div className="cv-upload" key={c}>
               <span className={`stat-icon ${c === "general" ? "sage" : c === "especializado" ? "peach" : "lavender"}`}><FileText size={20} /></span>
               <div>
-                <strong>{CV_VARIANT_NAMES[c]}</strong>
-                <small>{cv ? cv.filename : "Todavía sin archivo"}</small>
-                {cv && <a href={`/api/cvs/${cv.id}`} target="_blank" rel="noreferrer">Descargar y revisar</a>}
+                <strong>{t.cvVariants[c]}</strong>
+                <small>{cv ? cv.filename : t.profile.noFileYet}</small>
+                {cv && <a href={`/api/cvs/${cv.id}`} target="_blank" rel="noreferrer">{t.profile.downloadAndReview}</a>}
               </div>
               <label className="button secondary upload-label">
-                {cv ? "Cambiar" : "Cargar"}
+                {cv ? t.profile.replaceFile : t.profile.uploadFile}
                 <input
                   type="file"
                   accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx"
@@ -924,7 +998,7 @@ function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; b
                     const form = new FormData();
                     form.set("category", c);
                     form.set("file", f);
-                    onAction(() => api("cvs", "POST", form), "CV guardado de forma privada.");
+                    onAction(() => api("cvs", "POST", form, t.genericError), t.toast.cvSaved);
                     e.target.value = "";
                   }}
                 />
@@ -932,69 +1006,69 @@ function Profile({ data, busy, onAction, onGuestSave }: { data: DashboardData; b
             </div>
           );
         })}
-        <p className="help">PDF o DOCX de hasta 2 MB. Se guardan cifrados con AES-256-GCM y sólo son accesibles desde tu cuenta.</p>
+        <p className="help">{t.profile.cvHelp}</p>
         <div className="profile-note">
           <WandSparkles size={20} />
-          <p>Para redactar el borrador, la IA lee el CV elegido y el aviso. Sólo usa lo que figura en tu CV: lo que el aviso pide y tu CV no muestra aparece como brecha, no en la carta.</p>
+          <p>{t.profile.aiNote}</p>
         </div>
       </section>
 
       <section className="panel full-span">
-        <h2>Estado de la configuración</h2>
+        <h2>{t.profile.statusTitle}</h2>
         <div className="config-status">
           {([
-            ["Base de datos", data.ready.database],
-            ["Fuentes de búsqueda", data.ready.source],
-            ["Búsqueda habilitada", data.ready.search],
-            ["Redacción con IA", data.ready.ai],
-            ["Correo habilitado", data.ready.mail],
-            ["Cifrado de CV", data.ready.cvKey]
+            [t.profile.statusItems.database, data.ready.database],
+            [t.profile.statusItems.source, data.ready.source],
+            [t.profile.statusItems.search, data.ready.search],
+            [t.profile.statusItems.ai, data.ready.ai],
+            [t.profile.statusItems.mail, data.ready.mail],
+            [t.profile.statusItems.cvKey, data.ready.cvKey]
           ] as const).map(([label, ok]) => (
-            <span key={label}><i className={`live-dot ${ok ? "" : "muted"}`} />{label}: {ok ? "listo" : "pendiente"}</span>
+            <span key={label}><i className={`live-dot ${ok ? "" : "muted"}`} />{label}: {ok ? t.profile.ready : t.profile.pending}</span>
           ))}
         </div>
-        <p className="help">Fuentes activas para tu perfil: {data.sources.join(", ") || "ninguna"}. Cuenta: {data.user.email}.</p>
+        <p className="help">{t.profile.statusFooter(data.sources.join(", ") || t.profile.sourcesNone, data.user.email)}</p>
       </section>
     </div>
   );
 }
 
-function History({ data, onRetry }: { data: DashboardData; onRetry: (d: DeliveryInfo) => void }) {
+function History({ data, locale, t, onRetry }: { data: DashboardData; locale: Locale; t: Messages; onRetry: (d: DeliveryInfo) => void }) {
   return (
     <div className="history-grid">
       <section className="panel">
-        <h2>Historial de envíos</h2>
-        <p className="muted-text">Incluye alertas y postulaciones que aprobaste.</p>
-        {!data.deliveries.length && <div className="simple-empty"><Send size={25} /><p>Todavía no hay envíos. Cada postulación aparecerá acá.</p></div>}
+        <h2>{t.history.deliveriesTitle}</h2>
+        <p className="muted-text">{t.history.deliveriesSubtitle}</p>
+        {!data.deliveries.length && <div className="simple-empty"><Send size={25} /><p>{t.history.deliveriesEmpty}</p></div>}
         {data.deliveries.map(d => (
           <article className="history-item" key={d.id}>
             <div>
-              <span className={`status-badge ${d.state}`}>{d.state === "sent" ? "Aceptado por el proveedor" : d.state === "uncertain" ? "Resultado incierto" : "En curso / revisar"}</span>
-              <small>{d.kind === "application" ? "Postulación" : "Alerta"} · {date(d.created_at)}</small>
+              <span className={`status-badge ${d.state}`}>{d.state === "sent" ? t.history.stateSent : d.state === "uncertain" ? t.history.stateUncertain : t.history.stateRunning}</span>
+              <small>{d.kind === "application" ? t.history.kindApplication : t.history.kindDigest} · {formatDate(d.created_at, locale)}</small>
             </div>
             <h3>{d.payload.subject}</h3>
             <p>{d.payload.to.join(", ")}</p>
             {d.last_error && <p className="form-error">{d.last_error}</p>}
             <details>
-              <summary>Ver contenido enviado</summary>
+              <summary>{t.history.viewSentContent}</summary>
               <pre>{d.payload.text}</pre>
-              {d.payload.cvId && <a href={`/api/cvs/${d.payload.cvId}`} target="_blank" rel="noreferrer">Descargar el CV aprobado</a>}
+              {d.payload.cvId && <a href={`/api/cvs/${d.payload.cvId}`} target="_blank" rel="noreferrer">{t.history.downloadApprovedCv}</a>}
             </details>
-            {d.state !== "sent" && <button className="text-button" onClick={() => onRetry(d)}>Revisar reintento seguro <ChevronRight size={15} /></button>}
-            <small className="help">{d.provider_id ? `ID de Resend: ${d.provider_id}` : `Referencia: ${d.id}`}</small>
+            {d.state !== "sent" && <button className="text-button" onClick={() => onRetry(d)}>{t.history.reviewSafeRetry} <ChevronRight size={15} /></button>}
+            <small className="help">{d.provider_id ? t.history.resendId(d.provider_id) : t.history.referenceId(d.id)}</small>
           </article>
         ))}
       </section>
 
       <section className="panel">
-        <h2>Búsquedas realizadas</h2>
-        {!data.runs.length && <div className="simple-empty"><Search size={25} /><p>Tu primera búsqueda aparecerá acá.</p></div>}
+        <h2>{t.history.runsTitle}</h2>
+        {!data.runs.length && <div className="simple-empty"><Search size={25} /><p>{t.history.runsEmpty}</p></div>}
         {data.runs.map(r => (
           <article className="history-item" key={r.id}>
-            <span className={`status-badge ${r.state}`}>{r.state === "completed" ? "Completada" : r.state === "partial" ? "Parcial" : r.state === "failed" ? "Fallida" : "En curso / revisar"}</span>
-            <h3>{date(r.started_at)}</h3>
-            <p>{r.found} recibidos · {r.added} nuevos guardados</p>
-            <p className="help">{r.detail || "Si lleva más de 6 minutos, revisá los registros y repetí la búsqueda."}</p>
+            <span className={`status-badge ${r.state}`}>{r.state === "completed" ? t.history.runStateCompleted : r.state === "partial" ? t.history.runStatePartial : r.state === "failed" ? t.history.runStateFailed : t.history.runStateRunning}</span>
+            <h3>{formatDate(r.started_at, locale)}</h3>
+            <p>{t.history.runsCounts(r.found, r.added)}</p>
+            <p className="help">{r.detail || t.history.runsFallbackDetail}</p>
           </article>
         ))}
       </section>
@@ -1002,7 +1076,7 @@ function History({ data, onRetry }: { data: DashboardData; onRetry: (d: Delivery
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Modal({ title, closeAria, onClose, children }: { title: string; closeAria: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -1037,7 +1111,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <section ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button autoFocus className="icon-button" onClick={onClose} aria-label="Cerrar ventana"><X size={21} /></button>
+          <button autoFocus className="icon-button" onClick={onClose} aria-label={closeAria}><X size={21} /></button>
         </div>
         {children}
       </section>
@@ -1045,7 +1119,25 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: Job; data: DashboardData; onClose: () => void; onOpenAuth: () => void; onDone: () => Promise<void>; onError: (s: string) => void }) {
+function DraftModal({
+  job,
+  data,
+  locale,
+  t,
+  onClose,
+  onOpenAuth,
+  onDone,
+  onError
+}: {
+  job: Job;
+  data: DashboardData;
+  locale: Locale;
+  t: Messages;
+  onClose: () => void;
+  onOpenAuth: () => void;
+  onDone: () => Promise<void>;
+  onError: (s: string) => void;
+}) {
   const preferred =
     job.category === "ia" || job.category === "datos" || job.category === "devops"
       ? "especializado"
@@ -1069,7 +1161,7 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
       return;
     }
     let live = true;
-    api<{ draft: Draft | null }>(`jobs/${job.id}/draft`)
+    api<{ draft: Draft | null }>(`jobs/${job.id}/draft`, "GET", undefined, t.genericError)
       .then(({ draft: d }) => {
         if (d && live) setForm({ revision: d.revision, recipient: d.recipient, contactSource: d.contact_source, subject: d.subject, body: d.body, cvId: d.cv_id });
       })
@@ -1080,7 +1172,7 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
         if (live) setLoading(false);
       });
     return () => { live = false; };
-  }, [job.id, data.demo]);
+  }, [job.id, data.demo, t.genericError]);
 
   const approved = data.deliveries.some(d => d.job_id === job.id && d.kind === "application");
 
@@ -1090,12 +1182,12 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
     setBusy(true);
     setError("");
     try {
-      const { draft } = await api<{ draft: Draft }>(`jobs/${job.id}/draft`, "PUT", form);
+      const { draft } = await api<{ draft: Draft }>(`jobs/${job.id}/draft`, "PUT", form, t.genericError);
       setForm({ ...form, revision: draft.revision });
       setPreview(draft);
       setConsent(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      setError(e instanceof Error ? e.message : t.draftModal.saveError);
     } finally {
       setBusy(false);
     }
@@ -1109,12 +1201,12 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
       await api(`drafts/${preview.id}/approve`, "POST", {
         revision: preview.revision,
         reviewToken: preview.reviewToken,
-        consent: "APRUEBO ESTA POSTULACION",
+        consent: "APPROVE THIS APPLICATION",
         contactVerified: true
-      });
+      }, t.genericError);
       await onDone();
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Revisá el historial antes de reintentar.";
+      const message = e instanceof Error ? e.message : t.draftModal.approveError;
       setError(message);
       onError(message);
     } finally {
@@ -1127,113 +1219,113 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
     setAiBusy(true);
     setError("");
     try {
-      const r = await api<AiDraft>(`jobs/${job.id}/ai-draft`, "POST", { cvId: form.cvId });
+      const r = await api<AiDraft>(`jobs/${job.id}/ai-draft`, "POST", { cvId: form.cvId, lang: locale }, t.genericError);
       setAi(r);
       setForm(f => ({ ...f, subject: r.subject, body: r.body }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo generar el borrador.");
+      setError(e instanceof Error ? e.message : t.draftModal.aiError);
     } finally {
       setAiBusy(false);
     }
   }
 
   return (
-    <Modal title={preview ? "Revisá antes de aprobar" : job.title} onClose={onClose}>
+    <Modal title={preview ? t.draftModal.titlePreview : job.title} closeAria={t.modal.closeAria} onClose={onClose}>
       <div className="offer-meta">
-        <span>{job.company || "Empresa sin informar"}</span>
+        <span>{job.company || t.draftModal.companyFallback}</span>
         <span><MapPin size={14} />{job.location}</span>
-        <span><Globe size={14} />{job.area}</span>
-        <a href={job.url} target="_blank" rel="noopener noreferrer">Ver aviso en {job.source} <ArrowUpRight size={15} /></a>
+        <span><Globe size={14} />{t.areas[job.area]}</span>
+        <a href={job.url} target="_blank" rel="noopener noreferrer">{t.draftModal.viewPosting(job.source)} <ArrowUpRight size={15} /></a>
       </div>
-      {job.warnings.map(w => <p className="job-warning" key={w}>{w}</p>)}
+      {job.warnings.map(w => <p className="job-warning" key={w}>{translateWarning(w, locale)}</p>)}
       <p className="offer-description">{job.description}</p>
 
       {data.demo ? (
         <>
           <div className="profile-note">
             <Sparkles size={20} />
-            <p>Podés postularte directo en el sitio original usando el enlace de arriba. Si creás una cuenta, también podés guardar tus CVs cifrados, redactar cartas con IA y enviar postulaciones desde acá.</p>
+            <p>{t.draftModal.guestNote}</p>
           </div>
           <div className="modal-actions">
             <a className="button primary" href={job.url} target="_blank" rel="noopener noreferrer">
-              Ir al aviso en {job.source} <ArrowUpRight size={16} />
+              {t.draftModal.goToPosting(job.source)} <ArrowUpRight size={16} />
             </a>
             <button type="button" className="button secondary" onClick={onOpenAuth}>
-              Crear cuenta / Ingresar
+              {t.draftModal.createOrSignIn}
             </button>
           </div>
         </>
       ) : approved ? (
-        <div className="profile-note"><ShieldCheck size={20} /><p>Esta oferta ya tiene una postulación aprobada. Revisá su estado en Postulaciones.</p></div>
+        <div className="profile-note"><ShieldCheck size={20} /><p>{t.draftModal.alreadyApproved}</p></div>
       ) : loading ? (
-        <p>Cargando borrador…</p>
+        <p>{t.draftModal.loadingDraft}</p>
       ) : preview ? (
         <>
           <div className="review-box">
-            <p><strong>Para:</strong> {preview.recipient || "Falta un destinatario"}</p>
-            <p><strong>De:</strong> {preview.from || "Falta configurar el remitente"}</p>
-            <p><strong>Responder a:</strong> {preview.replyTo || "Falta tu email en Perfil"}</p>
-            <p><strong>Asunto:</strong> {preview.subject}</p>
+            <p><strong>{t.draftModal.to}</strong> {preview.recipient || t.draftModal.missingRecipient}</p>
+            <p><strong>{t.draftModal.from}</strong> {preview.from || t.draftModal.missingSender}</p>
+            <p><strong>{t.draftModal.replyTo}</strong> {preview.replyTo || t.draftModal.missingReplyTo}</p>
+            <p><strong>{t.draftModal.subject}</strong> {preview.subject}</p>
             <pre>{preview.body}</pre>
             <p><FileText size={16} /> <a href={`/api/cvs/${preview.cv_id}`} target="_blank" rel="noreferrer">{preview.filename}</a></p>
-            <small>Versión del CV: {preview.sha256.slice(0, 16)} · Revisión {preview.revision}</small>
+            <small>{t.draftModal.cvVersion(preview.sha256.slice(0, 16), preview.revision)}</small>
           </div>
           <label className="checkbox consent">
             <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-            Verifiqué que este email está publicado por el empleador y apruebo enviar únicamente este texto y este CV a este destinatario.
+            {t.draftModal.consentText}
           </label>
-          {!data.ready.mail && <p className="form-error">Los envíos de correo están desactivados en la configuración de la app.</p>}
+          {!data.ready.mail && <p className="form-error">{t.draftModal.mailDisabled}</p>}
           <div className="modal-actions">
-            <button className="button secondary" disabled={busy} onClick={() => { setPreview(null); setConsent(false); }}>Volver a editar</button>
+            <button className="button secondary" disabled={busy} onClick={() => { setPreview(null); setConsent(false); }}>{t.draftModal.backToEdit}</button>
             <button
               className="button primary"
               disabled={!consent || busy || !preview.recipient || !preview.contact_source || !data.ready.mail || !data.settings.email}
               onClick={approve}
             >
               {busy ? <Loader2 className="spin" size={17} /> : <Send size={17} />}
-              Aprobar y enviar esta postulación
+              {t.draftModal.approveAndSend}
             </button>
           </div>
         </>
       ) : (
         <form onSubmit={save}>
-          <p className="help">Si el aviso sólo permite postularse en su portal o en LinkedIn, usá el enlace de arriba y copiá la carta. No inventamos emails ni completamos formularios externos.</p>
-          {!currentCv && <p className="form-error">Cargá primero tu CV en Perfil y CV.</p>}
+          <p className="help">{t.draftModal.portalHint}</p>
+          {!currentCv && <p className="form-error">{t.draftModal.uploadCvFirst}</p>}
           <label>
-            CV para esta postulación
+            {t.draftModal.cvSelectLabel}
             <select required value={form.cvId} onChange={e => setForm({ ...form, cvId: e.target.value })}>
-              <option value="">Elegí un CV</option>
-              {data.cvs.map(c => <option key={c.id} value={c.id}>{CV_VARIANT_NAMES[c.category]} · {c.filename}</option>)}
+              <option value="">{t.draftModal.cvSelectPlaceholder}</option>
+              {data.cvs.map(c => <option key={c.id} value={c.id}>{t.cvVariants[c.category]} · {c.filename}</option>)}
             </select>
           </label>
           <div className="ai-box">
             <div className="ai-head">
-              <p>{data.ready.ai ? "La IA adapta la carta a este aviso usando sólo lo que dice tu CV. Después podés editarla." : "Configurá ANTHROPIC_API_KEY para redactar con IA. Mientras tanto, usá la plantilla."}</p>
+              <p>{data.ready.ai ? t.draftModal.aiReadyHint : t.draftModal.aiMissingKeyHint}</p>
               <button type="button" className="button secondary" disabled={aiBusy || !data.ready.ai || !form.cvId || !!data.demo} onClick={writeWithAi}>
                 {aiBusy ? <Loader2 className="spin" size={17} /> : <WandSparkles size={17} />}
-                {ai ? "Volver a redactar" : "Redactar con IA"}
+                {ai ? t.draftModal.aiRewrite : t.draftModal.aiWrite}
               </button>
             </div>
             {ai && (
               <div className="ai-result">
-                <strong>Compatibilidad:</strong> {ai.fit}
+                <strong>{t.draftModal.aiFitLabel}</strong> {ai.fit}
                 {ai.gaps.length > 0 && (
                   <>
                     <br />
-                    <strong>Lo que el aviso pide y tu CV no muestra:</strong>
+                    <strong>{t.draftModal.aiGapsLabel}</strong>
                     <ul>{ai.gaps.map(g => <li key={g}>{g}</li>)}</ul>
                   </>
                 )}
               </div>
             )}
           </div>
-          <label>Email publicado por el empleador (opcional para guardar)<input type="email" value={form.recipient} onChange={e => setForm({ ...form, recipient: e.target.value })} placeholder="Copialo del aviso; no se deduce ni se inventa" /></label>
-          <label>Enlace donde verificaste ese email<input type="url" value={form.contactSource} onChange={e => setForm({ ...form, contactSource: e.target.value })} /></label>
-          <label>Asunto<input required maxLength={250} value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} /></label>
-          <label>Tu mensaje<textarea required rows={12} minLength={20} maxLength={12000} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} /></label>
+          <label>{t.draftModal.recipientLabel}<input type="email" value={form.recipient} onChange={e => setForm({ ...form, recipient: e.target.value })} placeholder={t.draftModal.recipientPlaceholder} /></label>
+          <label>{t.draftModal.contactSourceLabel}<input type="url" value={form.contactSource} onChange={e => setForm({ ...form, contactSource: e.target.value })} /></label>
+          <label>{t.draftModal.subjectLabel}<input required maxLength={250} value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} /></label>
+          <label>{t.draftModal.bodyLabel}<textarea required rows={12} minLength={20} maxLength={12000} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} /></label>
           <div className="modal-actions">
-            <button className="button primary" disabled={busy || !currentCv || !!data.demo}>{busy ? <Loader2 className="spin" size={17} /> : <FileText size={17} />}Guardar y ver borrador</button>
-            <small>Este paso todavía no envía nada.</small>
+            <button className="button primary" disabled={busy || !currentCv || !!data.demo}>{busy ? <Loader2 className="spin" size={17} /> : <FileText size={17} />}{t.draftModal.saveAndPreview}</button>
+            <small>{t.draftModal.notSentYet}</small>
           </div>
         </form>
       )}
@@ -1242,7 +1334,7 @@ function DraftModal({ job, data, onClose, onOpenAuth, onDone, onError }: { job: 
   );
 }
 
-function ImportModal({ demo, skills, onClose, onSave }: { demo: boolean; skills: string[]; onClose: () => void; onSave: (data: unknown) => Promise<void> }) {
+function ImportModal({ demo, skills, t, onClose, onSave }: { demo: boolean; skills: string[]; t: Messages; onClose: () => void; onSave: (data: unknown) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1264,20 +1356,20 @@ function ImportModal({ demo, skills, onClose, onSave }: { demo: boolean; skills:
   }
 
   return (
-    <Modal title="Agregar una oferta real" onClose={onClose}>
+    <Modal title={t.importModal.title} closeAria={t.modal.closeAria} onClose={onClose}>
       <p className="help">
-        Pegá el enlace real y la descripción del aviso. No se visita ni se extrae contenido de la página.
-        {skills.length > 0 ? ` Debe coincidir con tu stack (${skills.slice(0, 4).join(", ")}) y regiones activas.` : ""}
+        {t.importModal.helpBase}
+        {skills.length > 0 ? t.importModal.helpSkills(skills.slice(0, 4).join(", ")) : ""}
       </p>
       <form onSubmit={submit}>
-        <label>Enlace del aviso<input name="url" type="url" required placeholder="https://…" /></label>
-        <label>Puesto<input name="title" required maxLength={250} placeholder="Ej. Senior Software Engineer" /></label>
-        <label>Empresa (si se informa)<input name="company" maxLength={160} /></label>
-        <label>Ubicación<input name="location" required placeholder="Ej. Remote / Madrid, Spain / Buenos Aires, Argentina" /></label>
-        <label>Sueldo publicado (opcional)<input name="salary" maxLength={150} /></label>
-        <label>Descripción<textarea name="description" required minLength={20} maxLength={10000} rows={6} /></label>
-        <label className="checkbox"><input type="checkbox" name="sourceConsent" required />Tengo permiso para guardar este contenido y copié el enlace del aviso original.</label>
-        <button className="button primary" disabled={busy || demo}><Plus size={17} />Guardar oferta</button>
+        <label>{t.importModal.urlLabel}<input name="url" type="url" required placeholder="https://…" /></label>
+        <label>{t.importModal.titleLabel}<input name="title" required maxLength={250} placeholder={t.importModal.titlePlaceholder} /></label>
+        <label>{t.importModal.companyLabel}<input name="company" maxLength={160} /></label>
+        <label>{t.importModal.locationLabel}<input name="location" required placeholder={t.importModal.locationPlaceholder} /></label>
+        <label>{t.importModal.salaryLabel}<input name="salary" maxLength={150} /></label>
+        <label>{t.importModal.descriptionLabel}<textarea name="description" required minLength={20} maxLength={10000} rows={6} /></label>
+        <label className="checkbox"><input type="checkbox" name="sourceConsent" required />{t.importModal.consentText}</label>
+        <button className="button primary" disabled={busy || demo}><Plus size={17} />{t.importModal.submitBtn}</button>
       </form>
     </Modal>
   );

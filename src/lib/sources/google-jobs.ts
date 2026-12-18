@@ -66,18 +66,18 @@ export function googleQueries(profile: SearchProfile) {
 
 export async function fetchGoogleJobs(deadline: number, profile: SearchProfile): Promise<SourceResult> {
   const key = process.env.SERPAPI_API_KEY;
-  if (!key) throw new Error("Falta la clave SERPAPI_API_KEY para Google Jobs.");
+  if (!key) throw new Error("Missing SERPAPI_API_KEY for Google Jobs.");
   const dailyBudget = Math.max(2, Math.min(50, Number(process.env.SERPAPI_DAILY_BUDGET) || 8));
   const results = await Promise.all(
     googleQueries(profile).map(async (query): Promise<SourceResult> => {
       const r = emptyResult();
       if (Date.now() > deadline - 18000) {
-        r.errors.push("Se alcanzó el presupuesto de tiempo; faltan consultas.");
+        r.errors.push("Time budget reached; some queries were skipped.");
         r.truncated = true;
         return r;
       }
       if (!(await rateLimit(`serpapi:${today()}`, dailyBudget, 86400))) {
-        r.errors.push("Se alcanzó el presupuesto diario configurado para Google Jobs.");
+        r.errors.push("Daily budget for Google Jobs reached.");
         r.truncated = true;
         return r;
       }
@@ -98,27 +98,27 @@ export async function fetchGoogleJobs(deadline: number, profile: SearchProfile):
           signal: AbortSignal.timeout(40000)
         });
         if (!response.ok) {
-          r.errors.push(`Google Jobs: HTTP ${response.status} en «${query.q}».`);
+          r.errors.push(`Google Jobs: HTTP ${response.status} for "${query.q}".`);
           if ([401, 403, 429].includes(response.status)) r.truncated = true;
           return r;
         }
         const data = responseSchema.parse(await response.json());
         if (data.error) {
           if (!/hasn't returned any results/i.test(data.error)) {
-            r.errors.push(`Google Jobs: error del proveedor en «${query.q}».`);
+            r.errors.push(`Google Jobs: provider error for "${query.q}".`);
           }
           return r;
         }
         for (const raw of data.jobs_results.slice(0, 20)) {
           const parsed = jobSchema.safeParse(raw);
           if (!parsed.success) {
-            r.errors.push(`Aviso con formato inválido en «${query.q}».`);
+            r.errors.push(`Invalid listing format for "${query.q}".`);
             continue;
           }
           const j = parsed.data;
           const url = pickUrl(j.apply_options, j.share_link);
           if (!url) {
-            r.errors.push("Se omitió un aviso sin enlace HTTPS público válido.");
+            r.errors.push("Skipped a listing without a valid public HTTPS link.");
             continue;
           }
           const via = plain(j.via).replace(/^(via|a través de)\s+/i, "").trim();
@@ -137,7 +137,7 @@ export async function fetchGoogleJobs(deadline: number, profile: SearchProfile):
           });
         }
       } catch {
-        r.errors.push(`No se pudo completar la consulta «${query.q}».`);
+        r.errors.push(`Could not complete query "${query.q}".`);
       }
       return r;
     })

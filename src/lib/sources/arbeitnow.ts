@@ -23,12 +23,12 @@ const jobSchema = z.object({
 export async function fetchArbeitnow(deadline: number, maxPages = ARBEITNOW_MAX_PAGES): Promise<SourceResult> {
   const r = emptyResult();
   if (Date.now() > deadline - 15000) {
-    r.errors.push("Se alcanzó el presupuesto de tiempo; faltan consultas.");
+    r.errors.push("Time budget reached; some queries were skipped.");
     r.truncated = true;
     return r;
   }
   if (!(await rateLimit(`arbeitnow:${today()}`, 30, 86400))) {
-    r.errors.push("Se alcanzó el límite diario de Arbeitnow.");
+    r.errors.push("Daily limit for Arbeitnow reached.");
     r.truncated = true;
     return r;
   }
@@ -45,7 +45,7 @@ export async function fetchArbeitnow(deadline: number, maxPages = ARBEITNOW_MAX_
         signal: AbortSignal.timeout(20000)
       });
       if (!response.ok) {
-        r.errors.push(`Arbeitnow: HTTP ${response.status} (pág. ${page}).`);
+        r.errors.push(`Arbeitnow: HTTP ${response.status} (page ${page}).`);
         break;
       }
       const data = responseSchema.parse(await response.json());
@@ -67,12 +67,12 @@ export async function fetchArbeitnow(deadline: number, maxPages = ARBEITNOW_MAX_
             publishedAt: j.created_at ? new Date(j.created_at * 1000).toISOString() : null
           });
         } catch {
-          r.errors.push("Se omitió un aviso sin enlace HTTPS público válido.");
+          r.errors.push("Skipped a listing without a valid public HTTPS link.");
         }
       }
       if (!data.links?.next) break;
     } catch {
-      r.errors.push(`No se pudo completar la consulta a Arbeitnow (pág. ${page}).`);
+      r.errors.push(`Could not complete Arbeitnow request (page ${page}).`);
       break;
     }
   }

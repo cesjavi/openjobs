@@ -4,18 +4,18 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   backend: "Backend",
   frontend: "Frontend",
   fullstack: "Full Stack",
-  datos: "Datos / BI / SQL",
+  datos: "Data / BI / SQL",
   devops: "DevOps / Cloud",
   mobile: "Mobile",
-  ia: "IA / ML / LLM"
+  ia: "AI / ML / LLM"
 };
 
 export const SENIORITIES = ["any", "junior", "mid", "senior", "lead"] as const;
 export type Seniority = typeof SENIORITIES[number];
 export const SENIORITY_NAMES: Record<Seniority, string> = {
-  any: "Cualquier nivel",
+  any: "Any level",
   junior: "Junior / Trainee",
-  mid: "Semi-Senior / Mid",
+  mid: "Mid-Level",
   senior: "Senior",
   lead: "Lead / Staff / Architect"
 };
@@ -26,9 +26,9 @@ export type Area = typeof AREAS[number];
 export const CV_VARIANTS = ["general", "internacional", "especializado"] as const;
 export type CvVariant = typeof CV_VARIANTS[number];
 export const CV_VARIANT_NAMES: Record<CvVariant, string> = {
-  general: "CV general",
-  internacional: "CV internacional / inglés",
-  especializado: "CV especializado (IA / Datos / Cloud)"
+  general: "General CV",
+  internacional: "International / English CV",
+  especializado: "Specialized CV (AI / Data / Cloud)"
 };
 
 export type Pay = "usd_eur" | "otra" | "sin_informar";

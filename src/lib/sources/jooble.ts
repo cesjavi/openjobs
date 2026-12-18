@@ -30,19 +30,19 @@ export function joobleTerms(profile: SearchProfile): string[] {
 
 export async function fetchJooble(deadline: number, profile: SearchProfile): Promise<SourceResult> {
   const key = process.env.JOOBLE_API_KEY;
-  if (!key) throw new Error("Falta la clave de Jooble.");
+  if (!key) throw new Error("Missing Jooble API key.");
   const r = emptyResult();
   const terms = joobleTerms(profile);
   const location = profile.localCountry.trim() || "Remote";
   const dailyBudget = Math.max(2, Math.min(100, Number(process.env.JOOBLE_DAILY_BUDGET) || 20));
   for (const term of terms) {
     if (Date.now() > deadline - 18000) {
-      r.errors.push("Se alcanzó el presupuesto de tiempo; faltan consultas.");
+      r.errors.push("Time budget reached; some queries were skipped.");
       r.truncated = true;
       return r;
     }
     if (!(await rateLimit(`jooble:${today()}`, dailyBudget, 86400))) {
-      r.errors.push("Se alcanzó el presupuesto diario configurado para Jooble.");
+      r.errors.push("Daily budget for Jooble reached.");
       r.truncated = true;
       return r;
     }
@@ -57,7 +57,7 @@ export async function fetchJooble(deadline: number, profile: SearchProfile): Pro
         signal: AbortSignal.timeout(10000)
       });
       if (!response.ok) {
-        r.errors.push(`Jooble: HTTP ${response.status} en «${term}».`);
+        r.errors.push(`Jooble: HTTP ${response.status} for "${term}".`);
         if (response.status === 403 || response.status === 429) {
           r.truncated = true;
           return r;
@@ -68,7 +68,7 @@ export async function fetchJooble(deadline: number, profile: SearchProfile): Pro
       for (const raw of data.jobs.slice(0, 20)) {
         const parsed = jobSchema.safeParse(raw);
         if (!parsed.success) {
-          r.errors.push(`Aviso con formato inválido en «${term}».`);
+          r.errors.push(`Invalid listing format for "${term}".`);
           continue;
         }
         const j = parsed.data;
@@ -86,12 +86,12 @@ export async function fetchJooble(deadline: number, profile: SearchProfile): Pro
             publishedAt: j.updated && Number.isFinite(Date.parse(j.updated)) ? new Date(j.updated).toISOString() : null
           });
         } catch {
-          r.errors.push("Se omitió un aviso sin enlace HTTPS público válido.");
+          r.errors.push("Skipped a listing without a valid public HTTPS link.");
         }
       }
       if ((data.totalCount || 0) > 20) r.truncated = true;
     } catch {
-      r.errors.push(`No se pudo completar la consulta «${term}».`);
+      r.errors.push(`Could not complete query "${term}".`);
     }
   }
   return r;

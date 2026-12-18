@@ -1,32 +1,32 @@
 # OpenJobs
 
-Plataforma **multi-usuario** para búsqueda laboral en tecnología (IT), preparada para Vercel y PostgreSQL (Neon).
+Multi-user IT job search platform built for Vercel and PostgreSQL (Neon), with an English-first UI and a built-in language selector (English / Spanish).
 
-- **Cuentas independientes:** registro e inicio de sesión por email y contraseña (`scrypt`). Cada usuario tiene sus propias ofertas, perfil IT, CVs cifrados, borradores, envíos e historial aislados en la base de datos.
-- **Perfil IT configurable:** cada persona define su stack principal, skills bonus, exclusiones, categorías (`Backend`, `Frontend`, `Full Stack`, `Datos / BI / SQL`, `DevOps / Cloud`, `Mobile`, `IA / ML / LLM`), seniority y regiones (`Remoto`, `Europa`, `Latinoamérica`, `EE.UU. / Canadá` y país/ciudad local), con plantillas rápidas de stack.
-- **Fuentes dinámicas:** Remotive, Jobicy y Arbeitnow (públicas, sin clave), más Google Jobs vía SerpAPI y Jooble (opcionales), consultando dinámicamente según el stack de cada usuario.
-- **Redacción con IA (Claude):** carta adaptada a cada aviso usando sólo hechos reales del CV cargado (PDF o DOCX), con análisis de compatibilidad y brechas.
-- **Aprobación explícita para cada envío:** nada se envía automáticamente. Cada postulación requiere revisión de vista previa y confirmación individual, con idempotencia en Resend.
+- **Independent accounts & per-user encryption:** Email and password authentication (`scrypt`). Each user has isolated jobs, IT profile, encrypted CVs (AES-256-GCM with per-user HKDF keys), drafts, deliveries, and search history.
+- **Configurable IT profile:** Define your primary stack, bonus skills, excluded keywords, categories (`Backend`, `Frontend`, `Full Stack`, `Data / BI / SQL`, `DevOps / Cloud`, `Mobile`, `AI / ML / LLM`), target seniority, and regions (`Remote`, `Europe`, `Latin America`, `US / Canada`, and local country/city), with quick stack presets.
+- **Live dynamic job sources:** Remotive, Jobicy, and Arbeitnow (public, no API key required), plus optional Google Jobs via SerpAPI and Jooble, queried dynamically based on each user's stack.
+- **AI cover letter drafting (Claude):** Generates tailored application emails using only real facts from the uploaded CV (PDF or DOCX), along with a match assessment and missing-requirement gaps.
+- **Explicit per-application approval:** Nothing is sent automatically. Every application requires previewing and individual confirmation, with Resend idempotency keys.
 
-## Empezar en local
+## Local development
 
-Necesitás Node.js 22+ y una base PostgreSQL (por ejemplo en Neon):
+Requires Node.js 22+ and a PostgreSQL database (e.g., Neon):
 
 ```sh
 npm ci
 npm run setup
 ```
 
-`npm run setup` genera `.env.local` con secretos aleatorios (`SESSION_SECRET`, `CV_ENCRYPTION_KEY`, `CRON_SECRET`). Completá `DATABASE_URL` (y opcionalmente `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`) y luego ejecutá:
+`npm run setup` generates `.env.local` with random secrets (`SESSION_SECRET`, `CV_ENCRYPTION_KEY`, `CRON_SECRET`). Fill in `DATABASE_URL` (and optionally `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`), then run:
 
 ```sh
 npm run db:migrate
 npm run dev
 ```
 
-Abrí `http://127.0.0.1:3000`, creá tu cuenta en **Crear cuenta**, elegí tu stack en **Perfil y CV** y activá `SEARCH_ENABLED=true` en `.env.local` para buscar ofertas reales.
+Open `http://127.0.0.1:3000`, create an account under **Create account** (or try live guest search without signing up), configure your stack in **Profile & CV**, and set `SEARCH_ENABLED=true` in `.env.local` for authenticated searches.
 
-## Comprobar el código
+## Verification
 
 ```sh
 npm run typecheck
@@ -34,4 +34,4 @@ npm test
 npm run build
 ```
 
-Las pruebas usan PostgreSQL embebido (`PGlite`) y verifican reglas IT multi-stack, cifrado de CVs, aislamiento entre usuarios y flujo completo de aprobación sin realizar llamadas externas.
+Tests run against embedded PostgreSQL (`PGlite`) and verify configurable IT matching rules, per-user CV encryption, multi-user isolation, and the full application approval flow without external API calls.

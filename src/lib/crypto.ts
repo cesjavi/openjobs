@@ -10,7 +10,7 @@ export function safeEqual(a: string, b: string) {
 
 export function secret(name: string, min = 32) {
   const s = process.env[name];
-  if (!s || s.length < min) throw new Error(`Falta configurar ${name}.`);
+  if (!s || s.length < min) throw new Error(`Missing required env variable ${name}.`);
   return s;
 }
 
@@ -54,7 +54,7 @@ export function parseSession(token: string, now = Date.now()): { userId: string 
 function masterKey(): Buffer {
   const raw = process.env.DATA_ENCRYPTION_KEY || process.env.CV_ENCRYPTION_KEY || "";
   if (!/^[a-f0-9]{64}$/i.test(raw)) {
-    throw new Error("Configurá DATA_ENCRYPTION_KEY o CV_ENCRYPTION_KEY (64 caracteres hexadecimales).");
+    throw new Error("Configure DATA_ENCRYPTION_KEY or CV_ENCRYPTION_KEY (64 hex characters).");
   }
   return Buffer.from(raw, "hex");
 }
@@ -81,7 +81,7 @@ export function encryptBytes(userId: string, purpose: string, bytes: Buffer): st
 
 export function decryptBytes(userId: string, purpose: string, value: string): Buffer {
   const parts = value.split(".");
-  if (parts.length !== 4 || parts[0] !== "v1") throw new Error("Formato cifrado inválido.");
+  if (parts.length !== 4 || parts[0] !== "v1") throw new Error("Invalid encrypted payload format.");
   const [, ivB64, tagB64, dataB64] = parts;
   const decipher = createDecipheriv("aes-256-gcm", userKey(userId, purpose), Buffer.from(ivB64, "base64"));
   decipher.setAAD(Buffer.from(`${userId}:${purpose}`, "utf8"));

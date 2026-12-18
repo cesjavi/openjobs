@@ -58,7 +58,7 @@ async function route(req: Request, context: Context) {
   if (key === "cron/search" && method === "GET") {
     const secret = process.env.CRON_SECRET;
     if (!secret || secret.length < 32 || !safeEqual(req.headers.get("authorization") || "", `Bearer ${secret}`)) {
-      throw new HttpError("No autorizado.", 401);
+      throw new HttpError("Unauthorized.", 401);
     }
     if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return json({ state: "preview_disabled" });
     const result = await runScheduledSearchAll();
@@ -70,7 +70,7 @@ async function route(req: Request, context: Context) {
   if (key === "public/search" && method === "POST") {
     const ip = process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
     if (!memoryRateLimit(`pub-search:${hash(ip)}`, 12, 600)) {
-      throw new HttpError("Demasiadas búsquedas seguidas. Esperá unos minutos o creá tu cuenta.", 429);
+      throw new HttpError("Too many consecutive searches. Wait a few minutes or create an account.", 429);
     }
     const profile = await jsonInput(req, publicSearchSchema);
     return json(await runPublicSearch(profile));
@@ -78,14 +78,14 @@ async function route(req: Request, context: Context) {
 
   if (key === "auth/register" && method === "POST") {
     if (process.env.REGISTRATION_ENABLED === "false") {
-      throw new HttpError("El registro de nuevas cuentas está deshabilitado en esta instancia.", 403);
+      throw new HttpError("New account registration is disabled on this instance.", 403);
     }
     if (!process.env.SESSION_SECRET || !process.env.DATABASE_URL) {
-      throw new HttpError("Completá la configuración inicial de la app. Podés ver la demostración mientras tanto.", 503);
+      throw new HttpError("Complete the initial app setup. You can use guest search in the meantime.", 503);
     }
     const ip = process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
     if (!(await rateLimit(`register:${hash(ip)}`, 10, 3600))) {
-      throw new HttpError("Demasiados registros recientes. Esperá un momento.", 429);
+      throw new HttpError("Too many recent sign-ups. Please wait a moment.", 429);
     }
     const data = await jsonInput(req, registerSchema);
     const user = await createUser(data.name, data.email, data.password);
@@ -94,14 +94,14 @@ async function route(req: Request, context: Context) {
 
   if (key === "auth/login" && method === "POST") {
     if (!process.env.SESSION_SECRET || !process.env.DATABASE_URL) {
-      throw new HttpError("Completá la configuración inicial de la app. Podés ver la demostración mientras tanto.", 503);
+      throw new HttpError("Complete the initial app setup. You can use guest search in the meantime.", 503);
     }
     const ip = process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
     const [globalOk, ipOk] = await Promise.all([rateLimit("login:global", 100, 900), rateLimit(`login:${hash(ip)}`, 15, 900)]);
-    if (!globalOk || !ipOk) throw new HttpError("Demasiados intentos. Esperá 15 minutos.", 429);
+    if (!globalOk || !ipOk) throw new HttpError("Too many attempts. Please wait 15 minutes.", 429);
     const data = await jsonInput(req, loginSchema);
     const user = await authenticateUser(data.email, data.password);
-    if (!user) throw new HttpError("El email o la contraseña no son correctos.", 401);
+    if (!user) throw new HttpError("Invalid email or password.", 401);
     return json({ ok: true, user }, 200, { "Set-Cookie": sessionCookie(user.id) });
   }
 
@@ -117,7 +117,7 @@ async function route(req: Request, context: Context) {
     const data = await jsonInput(req, settingsSchema);
     const old = await getSettings(userId);
     if (data.alertsEnabled && (!old.alertsEnabled || old.email !== data.email) && data.alertConsent !== true) {
-      throw new HttpError("Confirmá que autorizás las alertas a este correo.");
+      throw new HttpError("Confirm that you authorize alerts to this email address.");
     }
     const { alertConsent, ...settings } = data;
     void alertConsent;
@@ -131,7 +131,7 @@ async function route(req: Request, context: Context) {
 
   if (key === "search" && method === "POST") {
     if (!(await rateLimit(`search:manual:${userId}`, 3, 3600))) {
-      throw new HttpError("Ya hiciste tres búsquedas manuales esta hora. Volvé a intentar más tarde.", 429);
+      throw new HttpError("You already ran three manual searches this hour. Please try again later.", 429);
     }
     return json(await runSearchForUser(userId, false));
   }
@@ -139,12 +139,12 @@ async function route(req: Request, context: Context) {
   if (key === "jobs/import" && method === "POST") {
     const data = await jsonInput(req, importSchema);
     const settings = await getSettings(userId);
-    const candidate = { ...data, source: "Carga manual", sourceId: hash(data.url) };
+    const candidate = { ...data, source: "Manual import", sourceId: hash(data.url) };
     if (!classify(candidate, settings)) {
-      throw new HttpError("El aviso no coincide con tu perfil IT (stack, categorías o regiones activadas). Ajustá tu perfil o revisá la ubicación.");
+      throw new HttpError("This listing does not match your IT profile (stack, categories, or active regions). Adjust your profile or check the location.");
     }
     const token = await lock(`ingest:${userId}`);
-    if (!token) throw new HttpError("Hay una búsqueda en curso. Intentá al terminar.", 409);
+    if (!token) throw new HttpError("A search is already in progress. Try again once it finishes.", 409);
     try {
       return json(await ingest(userId, candidate, settings));
     } finally {
@@ -156,7 +156,7 @@ async function route(req: Request, context: Context) {
     uuid.parse(path[1]);
     const data = await jsonInput(req, z.object({ status: z.enum(["nueva", "guardada", "descartada"]) }));
     const rows = await q("UPDATE jobs SET status=$2 WHERE id=$1 AND user_id=$3 RETURNING id", [path[1], data.status, userId]);
-    if (!rows.length) throw new HttpError("Oferta no encontrada.", 404);
+    if (!rows.length) throw new HttpError("Job listing not found.", 404);
     return json({ ok: true });
   }
 
@@ -168,22 +168,22 @@ async function route(req: Request, context: Context) {
 
   if (path[0] === "jobs" && path[2] === "ai-draft" && path.length === 3 && method === "POST") {
     uuid.parse(path[1]);
-    const { cvId } = await jsonInput(req, z.object({ cvId: z.uuid() }));
+    const { cvId, lang } = await jsonInput(req, z.object({ cvId: z.uuid(), lang: z.enum(["en", "es"]).optional() }));
     const dailyLimit = Math.max(1, Math.min(200, Number(process.env.AI_DAILY_LIMIT) || 30));
     if (!(await rateLimit(`ai:day:${userId}`, dailyLimit, 86400))) {
-      throw new HttpError("Alcanzaste el límite diario de borradores con IA.", 429);
+      throw new HttpError("You reached the daily limit for AI drafts.", 429);
     }
     const [job] = await q<Job>("SELECT * FROM jobs WHERE id=$1 AND user_id=$2", [path[1], userId]);
-    if (!job) throw new HttpError("Oferta no encontrada.", 404);
+    if (!job) throw new HttpError("Job listing not found.", 404);
     const [cv] = await q<{ encrypted: string; filename_enc: string; sha256: string }>(
       "SELECT encrypted, filename_enc, sha256 FROM cvs WHERE id=$1 AND user_id=$2 AND active",
       [cvId, userId]
     );
-    if (!cv) throw new HttpError("Seleccioná uno de tus CV activos.");
+    if (!cv) throw new HttpError("Select one of your active CVs.");
     const bytes = decryptCv(userId, cv.encrypted);
-    if (hash(bytes) !== cv.sha256) throw new HttpError("El archivo no pudo verificarse.", 500);
+    if (hash(bytes) !== cv.sha256) throw new HttpError("Could not verify the CV file.", 500);
     const filename = decryptText(userId, "cv:filename", cv.filename_enc);
-    return json(await generateDraft(job, await getSettings(userId), { bytes, filename }));
+    return json(await generateDraft(job, await getSettings(userId), { bytes, filename }, lang ?? "en"));
   }
 
   if (path[0] === "drafts" && path[2] === "approve" && path.length === 3 && method === "POST") {
@@ -193,12 +193,12 @@ async function route(req: Request, context: Context) {
 
   if (path[0] === "deliveries" && path[2] === "retry" && path.length === 3 && method === "POST") {
     uuid.parse(path[1]);
-    await jsonInput(req, z.object({ consent: z.literal("REINTENTAR EL MISMO ENVIO") }));
+    await jsonInput(req, z.object({ consent: z.enum(["RETRY THE SAME DELIVERY", "REINTENTAR EL MISMO ENVIO"]) }));
     const [row] = await q<{ kind: "application" | "digest" }>(
       "SELECT kind FROM deliveries WHERE id=$1 AND user_id=$2",
       [path[1], userId]
     );
-    if (!row) throw new HttpError("Envío no encontrado.", 404);
+    if (!row) throw new HttpError("Delivery not found.", 404);
     return json(await retryDelivery(userId, path[1], row.kind));
   }
 
@@ -209,13 +209,13 @@ async function route(req: Request, context: Context) {
     }).formData();
     const category = categorySchema.parse(form.get("category"));
     const file = form.get("file");
-    if (!(file instanceof File)) throw new HttpError("Seleccioná un archivo PDF o DOCX.");
+    if (!(file instanceof File)) throw new HttpError("Select a PDF or DOCX file.");
     const buffer = Buffer.from(await file.arrayBuffer());
     let filename: string;
     try {
       filename = validateCv(buffer, file.name);
     } catch (e) {
-      throw new HttpError(e instanceof Error ? e.message : "Cargá un archivo PDF o DOCX válido.", 400);
+      throw new HttpError(e instanceof Error ? e.message : "Upload a valid PDF or DOCX file.", 400);
     }
     const id = randomUUID();
     await q(
@@ -235,9 +235,9 @@ async function route(req: Request, context: Context) {
       "SELECT encrypted, filename_enc, sha256 FROM cvs WHERE id=$1 AND user_id=$2",
       [path[1], userId]
     );
-    if (!cv) throw new HttpError("CV no encontrado.", 404);
+    if (!cv) throw new HttpError("CV not found.", 404);
     const data = decryptCv(userId, cv.encrypted);
-    if (hash(data) !== cv.sha256) throw new HttpError("El archivo no pudo verificarse.", 500);
+    if (hash(data) !== cv.sha256) throw new HttpError("Could not verify the CV file.", 500);
     const filename = decryptText(userId, "cv:filename", cv.filename_enc);
     return new Response(new Uint8Array(data), {
       headers: {
@@ -249,7 +249,7 @@ async function route(req: Request, context: Context) {
     });
   }
 
-  throw new HttpError("Ruta no encontrada.", 404);
+  throw new HttpError("Route not found.", 404);
 }
 
 async function handle(req: Request, ctx: Context) {
@@ -257,11 +257,11 @@ async function handle(req: Request, ctx: Context) {
     return await route(req, ctx);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
-    if (e instanceof z.ZodError) return json({ error: e.issues[0]?.message || "Revisá los datos del formulario." }, 400);
+    if (e instanceof z.ZodError) return json({ error: e.issues[0]?.message || "Please check your form fields." }, 400);
     const reference = randomUUID().slice(0, 8);
-    console.error(`OpenJobs ${reference}: operación fallida (${e instanceof Error ? e.name : "Error"}).`);
+    console.error(`OpenJobs ${reference}: operation failed (${e instanceof Error ? e.name : "Error"}).`);
     return json(
-      { error: "No se pudo completar la operación. Revisá la configuración o el historial antes de reintentar.", reference },
+      { error: "Could not complete the operation. Check configuration or history before retrying.", reference },
       503
     );
   }

@@ -16,10 +16,10 @@ export const utcDay = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export async function runSearchForUser(userId: string, scheduled: boolean) {
   if (process.env.SEARCH_ENABLED !== "true") {
-    return { state: "disabled", message: "Búsqueda desactivada en configuración." };
+    return { state: "disabled", message: "Search is disabled in configuration." };
   }
   const token = await lock(`ingest:${userId}`);
-  if (!token) return { state: "busy", message: "Ya hay una búsqueda o importación en curso." };
+  if (!token) return { state: "busy", message: "A search or import is already in progress." };
   const id = randomUUID();
   const day = utcDay();
   let runCreated = false;
@@ -32,7 +32,7 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
     const deadline = Date.now() + 235000;
     const settings = await getSettings(userId);
     const sources = configuredSources(settings);
-    if (!sources.length) throw new Error("No hay fuentes de búsqueda habilitadas.");
+    if (!sources.length) throw new Error("No search sources are enabled.");
     const source = emptyResult();
     const tasks: Promise<SourceResult>[] = [];
     if (sources.includes("google")) tasks.push(fetchGoogleJobs(deadline - 45000, settings));
@@ -57,7 +57,7 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
 
     for (const { job } of candidates) {
       if (Date.now() > deadline - 35000) {
-        source.errors.push("La ingesta llegó al límite de tiempo; quedaron avisos sin procesar.");
+        source.errors.push("Ingestion reached the time limit; some listings were left unprocessed.");
         break;
       }
       const r = await ingest(userId, job, settings);
@@ -65,7 +65,7 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
       if (r.added) added++;
     }
     const state = source.errors.length ? "partial" : "completed";
-    const detail = `${source.requests} consultas; ${source.jobs.length} avisos recibidos; ${examined} compatibles procesados. ${source.truncated ? "Cobertura limitada a páginas configuradas. " : ""}${[...new Set(source.errors)].join(" ")}`;
+    const detail = `${source.requests} requests; ${source.jobs.length} listings fetched; ${examined} matching processed. ${source.truncated ? "Coverage limited to configured pages. " : ""}${[...new Set(source.errors)].join(" ")}`;
     await q("UPDATE search_runs SET state=$2, found=$3, added=$4, detail=$5, finished_at=now() WHERE id=$1", [
       id,
       state,
@@ -82,11 +82,11 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
   } catch {
     if (runCreated) {
       await q(
-        "UPDATE search_runs SET state='failed', detail='No se pudo completar. Revisar fuentes y conexión de base de datos.', finished_at=now() WHERE id=$1",
+        "UPDATE search_runs SET state='failed', detail='Could not complete. Check sources and database connection.', finished_at=now() WHERE id=$1",
         [id]
       ).catch(() => {});
     }
-    throw new Error("No se pudo completar la búsqueda. Revisá las fuentes y el historial e intentá de nuevo.");
+    throw new Error("Could not complete the search. Check sources and history, then try again.");
   } finally {
     await unlock(`ingest:${userId}`, token).catch(() => {});
   }
@@ -112,9 +112,9 @@ export async function runScheduledSearchAll() {
 
 export async function runPublicSearch(profile: SearchProfile) {
   if (process.env.PUBLIC_SEARCH_ENABLED === "false") {
-    return { state: "disabled", jobs: [] as Job[], found: 0, sources: [] as string[], detail: "Búsqueda pública desactivada." };
+    return { state: "disabled", jobs: [] as Job[], found: 0, sources: [] as string[], detail: "Public search is disabled." };
   }
-  // Deadline generoso (55s) para que las fuentes públicas puedan responder cómodamente.
+  // Generous deadline (55s) so public sources can respond reliably.
   const deadline = Date.now() + 55000;
   const active: ("jobicy" | "remotive" | "arbeitnow")[] = [];
   if (process.env.JOBICY_ENABLED !== "false" && profile.remote) active.push("jobicy");
@@ -174,7 +174,7 @@ export async function runPublicSearch(profile: SearchProfile) {
   }
   jobs.sort((a, b) => b.score - a.score);
   const state = source.errors.length && !jobs.length ? "partial" : "completed";
-  const detail = `${source.requests} consultas; ${source.jobs.length} avisos recibidos; ${jobs.length} compatibles con tu stack.`;
+  const detail = `${source.requests} requests; ${source.jobs.length} listings fetched; ${jobs.length} matching your stack.`;
   return {
     state,
     jobs: jobs.slice(0, 120),

@@ -26,12 +26,12 @@ export async function fetchRemotive(deadline: number, profile: SearchProfile): P
   const r = emptyResult();
   for (const search of remotiveSearches(profile)) {
     if (Date.now() > deadline - 15000) {
-      r.errors.push("Se alcanzó el presupuesto de tiempo; faltan consultas.");
+      r.errors.push("Time budget reached; some queries were skipped.");
       r.truncated = true;
       return r;
     }
     if (!(await rateLimit(`remotive:${today()}`, 20, 86400))) {
-      r.errors.push("Se alcanzó el límite diario de Remotive.");
+      r.errors.push("Daily limit for Remotive reached.");
       r.truncated = true;
       return r;
     }
@@ -44,14 +44,14 @@ export async function fetchRemotive(deadline: number, profile: SearchProfile): P
         signal: AbortSignal.timeout(20000)
       });
       if (!response.ok) {
-        r.errors.push(`Remotive: HTTP ${response.status} en «${search}».`);
+        r.errors.push(`Remotive: HTTP ${response.status} for "${search}".`);
         continue;
       }
       const data = responseSchema.parse(await response.json());
       for (const raw of data.jobs.slice(0, 50)) {
         const parsed = jobSchema.safeParse(raw);
         if (!parsed.success) {
-          r.errors.push("Aviso con formato inválido en Remotive.");
+          r.errors.push("Invalid listing format in Remotive.");
           continue;
         }
         const j = parsed.data;
@@ -70,11 +70,11 @@ export async function fetchRemotive(deadline: number, profile: SearchProfile): P
               : null
           });
         } catch {
-          r.errors.push("Se omitió un aviso sin enlace HTTPS público válido.");
+          r.errors.push("Skipped a listing without a valid public HTTPS link.");
         }
       }
     } catch {
-      r.errors.push(`No se pudo completar la consulta «${search}» en Remotive.`);
+      r.errors.push(`Could not complete Remotive query "${search}".`);
     }
   }
   return r;

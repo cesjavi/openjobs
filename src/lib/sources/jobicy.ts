@@ -45,12 +45,12 @@ export async function fetchJobicy(deadline: number, profile: SearchProfile): Pro
   const r = emptyResult();
   for (const query of jobicyQueries(profile)) {
     if (Date.now() > deadline - 15000) {
-      r.errors.push("Se alcanzó el presupuesto de tiempo; faltan consultas.");
+      r.errors.push("Time budget reached; some queries were skipped.");
       r.truncated = true;
       return r;
     }
     if (!(await rateLimit(`jobicy:${today()}`, 60, 86400))) {
-      r.errors.push("Se alcanzó el límite diario de Jobicy.");
+      r.errors.push("Daily limit for Jobicy reached.");
       r.truncated = true;
       return r;
     }
@@ -64,14 +64,14 @@ export async function fetchJobicy(deadline: number, profile: SearchProfile): Pro
         signal: AbortSignal.timeout(20000)
       });
       if (!response.ok) {
-        r.errors.push(`Jobicy: HTTP ${response.status} en «${query.label}».`);
+        r.errors.push(`Jobicy: HTTP ${response.status} for "${query.label}".`);
         continue;
       }
       const data = responseSchema.parse(await response.json());
       for (const raw of data.jobs.slice(0, 50)) {
         const parsed = jobSchema.safeParse(raw);
         if (!parsed.success) {
-          r.errors.push("Aviso con formato inválido en Jobicy.");
+          r.errors.push("Invalid listing format in Jobicy.");
           continue;
         }
         const j = parsed.data;
@@ -90,11 +90,11 @@ export async function fetchJobicy(deadline: number, profile: SearchProfile): Pro
             publishedAt: j.pubDate && Number.isFinite(Date.parse(j.pubDate)) ? new Date(j.pubDate).toISOString() : null
           });
         } catch {
-          r.errors.push("Se omitió un aviso sin enlace HTTPS público válido.");
+          r.errors.push("Skipped a listing without a valid public HTTPS link.");
         }
       }
     } catch {
-      r.errors.push(`No se pudo completar la consulta «${query.label}» en Jobicy.`);
+      r.errors.push(`Could not complete Jobicy query "${query.label}".`);
     }
   }
   return r;

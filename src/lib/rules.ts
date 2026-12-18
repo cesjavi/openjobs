@@ -27,7 +27,7 @@ export const plain = (s: string) =>
 export function canonicalUrl(raw: string): string {
   const u = new URL(raw);
   if (u.protocol !== "https:" || u.username || u.password || u.port || u.hostname.length > 253) {
-    throw new Error("Se requiere un enlace HTTPS público.");
+    throw new Error("A public HTTPS link is required.");
   }
   const host = u.hostname.toLowerCase();
   if (
@@ -38,7 +38,7 @@ export function canonicalUrl(raw: string): string {
     /^[\d.]+$/.test(host) ||
     host.includes(":")
   ) {
-    throw new Error("Enlace no permitido.");
+    throw new Error("Link not allowed.");
   }
   u.hash = "";
   for (const k of [...u.searchParams.keys()]) {
@@ -215,10 +215,10 @@ export function classify(
   if (area === "Remoto") {
     const worldwide = /\b(worldwide|anywhere|global|latam|latin america)\b/.test(`${loc} ${text}`);
     if ((US_ONLY.test(text) || (!worldwide && US_CANADA.test(loc))) && !profile.usWorkPermit) {
-      warnings.push("Remoto posiblemente limitado a EE. UU. o Canadá: confirmar si contratan desde tu país.");
+      warnings.push("Remote possibly limited to US or Canada: confirm whether they hire from your country.");
       score -= 30;
     } else if ((EU_ONLY.test(text) || (!worldwide && EUROPE.test(loc))) && !profile.euWorkPermit) {
-      warnings.push("Remoto para Europa: puede exigir residencia o permiso de trabajo en la UE.");
+      warnings.push("Remote for Europe: may require EU residency or work permit.");
       score -= 20;
     } else if (worldwide) {
       score += 10;
@@ -228,16 +228,16 @@ export function classify(
   if (area === "Europa") {
     if (RELOCATION.test(text)) score += 10;
     else if (!profile.euWorkPermit) {
-      warnings.push("Presencial o híbrido en Europa sin relocation mencionada: confirmar visa o permiso de trabajo.");
+      warnings.push("On-site or hybrid in Europe without relocation mentioned: confirm visa or work permit.");
     }
   }
 
   if (area === "EE.UU. / Canadá" && !profile.usWorkPermit && !RELOCATION.test(text)) {
-    warnings.push("Presencial o híbrido en EE. UU./Canadá sin sponsorship mencionado.");
+    warnings.push("On-site or hybrid in US/Canada without sponsorship mentioned.");
   }
 
   if (LOCAL_LANGUAGE.test(text)) {
-    warnings.push("Pide un idioma local (alemán, francés, neerlandés u otro): confirmar requisito.");
+    warnings.push("Requires a local language (German, French, Dutch, or other): confirm requirement.");
     score -= 15;
   }
 

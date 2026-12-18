@@ -66,7 +66,7 @@ export async function createUser(name: string, email: string, password: string):
     SELECT id FROM u`,
     [id, emailHash, emailEnc, nameEnc, hash, settingsEnc]
   );
-  if (!rows.length) throw new HttpError("Ya existe una cuenta registrada con ese email.", 409);
+  if (!rows.length) throw new HttpError("An account with that email already exists.", 409);
   return { id, email: normalizedEmail, name };
 }
 
@@ -86,7 +86,7 @@ export async function authenticateUser(email: string, password: string): Promise
 
 export async function getUser(userId: string) {
   const [user] = await q<EncryptedUserRow>("SELECT id, email_enc, name_enc FROM users WHERE id=$1", [userId]);
-  if (!user) throw new HttpError("Sesión inválida. Volvé a ingresar.", 401);
+  if (!user) throw new HttpError("Invalid session. Please sign in again.", 401);
   return {
     id: user.id,
     email: decryptText(user.id, "user:email", user.email_enc),
@@ -99,7 +99,7 @@ export async function getSettings(userId: string): Promise<Settings> {
     "SELECT s.data_enc, u.name_enc, u.email_enc FROM settings s JOIN users u ON u.id=s.user_id WHERE s.user_id=$1",
     [userId]
   );
-  if (!row) throw new HttpError("Perfil de usuario no encontrado.", 404);
+  if (!row) throw new HttpError("User profile not found.", 404);
   const name = decryptText(userId, "user:name", row.name_enc);
   const email = decryptText(userId, "user:email", row.email_enc);
   const stored = decryptJson<Partial<Settings>>(userId, "settings", row.data_enc);

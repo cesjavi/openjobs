@@ -15,10 +15,10 @@ export function checkOrigin(req: Request) {
   try {
     expected = new URL(process.env.APP_URL || "").origin;
   } catch {
-    throw new HttpError("Configurá APP_URL con el dominio de esta app.", 503);
+    throw new HttpError("Configure APP_URL with this app's domain.", 503);
   }
   if (req.headers.get("origin") !== expected) {
-    throw new HttpError("Origen de la solicitud inválido. Abrí la app desde su dominio configurado.", 403);
+    throw new HttpError("Invalid request origin. Open the app from its configured domain.", 403);
   }
 }
 
@@ -29,13 +29,13 @@ export function requireSession(req: Request): { userId: string } {
     .find(x => x.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1) || "";
   const session = parseSession(token);
-  if (!session) throw new HttpError("Ingresá para continuar.", 401);
+  if (!session) throw new HttpError("Sign in to continue.", 401);
   return session;
 }
 
 export async function readBody(req: Request, limit = 65536) {
   const declared = Number(req.headers.get("content-length") || 0);
-  if (declared > limit) throw new HttpError("El archivo o formulario supera el tamaño permitido.", 413);
+  if (declared > limit) throw new HttpError("The file or form exceeds the maximum allowed size.", 413);
   if (!req.body) return Buffer.alloc(0);
   const reader = req.body.getReader();
   const parts: Uint8Array[] = [];
@@ -47,7 +47,7 @@ export async function readBody(req: Request, limit = 65536) {
       length += value.byteLength;
       if (length > limit) {
         await reader.cancel();
-        throw new HttpError("El archivo o formulario supera el tamaño permitido.", 413);
+        throw new HttpError("The file or form exceeds the maximum allowed size.", 413);
       }
       parts.push(value);
     }
@@ -59,14 +59,14 @@ export async function readBody(req: Request, limit = 65536) {
 
 export async function jsonInput<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
   if (!req.headers.get("content-type")?.includes("application/json")) {
-    throw new HttpError("El formulario debe enviarse en JSON.");
+    throw new HttpError("Request body must be JSON.");
   }
   let data: unknown;
   try {
     data = JSON.parse((await readBody(req)).toString("utf8"));
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    throw new HttpError("Formulario inválido.");
+    throw new HttpError("Invalid JSON payload.");
   }
   return schema.parse(data);
 }

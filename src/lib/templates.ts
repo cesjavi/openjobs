@@ -1,6 +1,6 @@
 import { CATEGORY_NAMES, type Category, type Settings } from "./types";
 
-// Plantilla de respaldo cuando no se usa la IA. Usa únicamente el perfil que configuró el usuario.
+// Fallback template when AI is not used. Uses only the profile configured by the user.
 export function initialDraft(job: { title: string; category: Category }, s: Settings) {
   const stack = s.primarySkills.length ? s.primarySkills.slice(0, 5).join(", ") : CATEGORY_NAMES[job.category];
   const intro = s.bio.trim()

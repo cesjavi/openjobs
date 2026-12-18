@@ -32,13 +32,13 @@ interface DeliveryRow {
 
 export function mailConfig() {
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") {
-    throw new Error("Los envíos están bloqueados en despliegues de prueba.");
+    throw new Error("Email sending is blocked in preview deployments.");
   }
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true") {
-    throw new Error("Los envíos están desactivados. Habilitá EMAIL_DELIVERY_ENABLED sólo cuando autorices operar el correo.");
+    throw new Error("Email sending is disabled. Enable EMAIL_DELIVERY_ENABLED only when you authorize email delivery.");
   }
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || /[\r\n]/.test(process.env.EMAIL_FROM)) {
-    throw new Error("Configurá Resend y el remitente de un dominio verificado.");
+    throw new Error("Configure Resend and a sender from a verified domain.");
   }
   return { key: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM };
 }
@@ -46,23 +46,24 @@ export function mailConfig() {
 export async function transmit(id: string) {
   const { key } = mailConfig();
   const [row] = await q<DeliveryRow>("SELECT * FROM deliveries WHERE id=$1", [id]);
-  if (!row) throw new Error("No se encontró el envío.");
+  if (!row) throw new Error("Delivery not found.");
   if (row.state === "sent") return { id, state: "sent", providerId: row.provider_id };
   if (Date.now() - Date.parse(row.created_at) >= 23 * 3600000) {
-    throw new Error("Envío bloqueado: pasaron 23 horas. Revisá el registro de Resend antes de cualquier intervención manual.");
+    throw new Error("Delivery locked: 23 hours have passed. Check Resend logs before any manual action.");
   }
 
   const p = decryptJson<MailPayload>(row.user_id, "delivery:payload", row.payload_enc);
   if (row.kind === "application") {
     const approval = row.approval_enc ? decryptJson<{ consent: string }>(row.user_id, "delivery:approval", row.approval_enc) : null;
-    if (!row.approved || approval?.consent !== "APRUEBO ESTA POSTULACION") {
-      throw new Error("Falta la aprobación individual.");
+    const validConsent = approval?.consent === "APPROVE THIS APPLICATION" || approval?.consent === "APRUEBO ESTA POSTULACION";
+    if (!row.approved || !validConsent) {
+      throw new Error("Individual approval is missing.");
     }
   }
   if (row.kind === "digest") {
     const settings = await getSettings(row.user_id);
     if (!settings.alertsEnabled || p.to[0] !== settings.email) {
-      throw new Error("La alerta ya no tiene autorización para este destinatario.");
+      throw new Error("Alert is no longer authorized for this recipient.");
     }
   }
 
@@ -71,15 +72,15 @@ export async function transmit(id: string) {
   let attachments: { filename: string; content: string }[] | undefined;
   try {
     if (row.kind === "application") {
-      if (!cvId || !cvHash || !p.reply_to) throw new Error("Envío incompleto.");
+      if (!cvId || !cvHash || !p.reply_to) throw new Error("Incomplete delivery payload.");
       email.parse(p.reply_to);
       const [cv] = await q<{ encrypted: string; filename_enc: string; sha256: string }>(
         "SELECT encrypted, filename_enc, sha256 FROM cvs WHERE id=$1 AND user_id=$2",
         [cvId, row.user_id]
       );
-      if (!cv || cv.sha256 !== cvHash) throw new Error("El CV aprobado no coincide.");
+      if (!cv || cv.sha256 !== cvHash) throw new Error("Approved CV does not match.");
       const bytes = decryptCv(row.user_id, cv.encrypted);
-      if (hash(bytes) !== cvHash) throw new Error("No se pudo verificar el CV aprobado.");
+      if (hash(bytes) !== cvHash) throw new Error("Could not verify approved CV.");
       const filename = decryptText(row.user_id, "cv:filename", cv.filename_enc);
       attachments = [{ filename, content: bytes.toString("base64") }];
     }
@@ -91,15 +92,15 @@ export async function transmit(id: string) {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `openjobs/${id}` },
       body: JSON.stringify({ ...wire, ...(attachments ? { attachments } : {}) })
     });
-    if (!result.ok) throw new Error(`El proveedor respondió HTTP ${result.status}; verificar antes de reintentar.`);
+    if (!result.ok) throw new Error(`Provider responded HTTP ${result.status}; verify before retrying.`);
     const data = (await result.json()) as { id?: string };
-    if (!data.id) throw new Error("Respuesta de correo sin identificador.");
+    if (!data.id) throw new Error("Email response missing provider ID.");
     await q("UPDATE deliveries SET state='sent', provider_id=$2, sent_at=now(), last_error=NULL WHERE id=$1", [id, data.id]);
     return { id, state: "sent", providerId: data.id };
   } catch (error) {
-    const detail = error instanceof Error && !error.message.includes(key) ? error.message : "Resultado de envío incierto. Consultá Resend.";
+    const detail = error instanceof Error && !error.message.includes(key) ? error.message : "Uncertain delivery result. Check Resend.";
     await q("UPDATE deliveries SET state='uncertain', last_error=$2 WHERE id=$1 AND state<>'sent'", [id, detail.slice(0, 300)]).catch(() => {});
-    throw new Error("El envío no quedó confirmado. Revisá Historial; cualquier reintento conserva el mismo contenido y la misma clave.");
+    throw new Error("Delivery was not confirmed. Check Applications history; any retry preserves the exact same payload and idempotency key.");
   }
 }
 
@@ -111,7 +112,7 @@ export async function retryDelivery(userId: string, id: string, kind: "applicati
      RETURNING id`,
     [id, userId, kind]
   );
-  if (!r) throw new Error("No se puede reintentar: puede estar en curso, confirmado o fuera de la ventana segura de 23 horas.");
+  if (!r) throw new Error("Cannot retry: it may be in progress, already confirmed, or outside the safe 23-hour window.");
   return transmit(r.id);
 }
 
@@ -139,19 +140,19 @@ export async function sendDigest(userId: string) {
   if (!jobs.length) return { state: "empty" };
   const base = new URL(process.env.APP_URL || "http://127.0.0.1:3000");
   const text =
-    `Hola ${settings.name},\n\nHay ${jobs.length} ofertas nuevas para revisar, ordenadas según tu perfil IT. ¿Querés postularte a alguna? Entrá al panel, prepará el borrador y aprobá cada correo después de revisarlo.\n\n` +
+    `Hi ${settings.name},\n\nThere are ${jobs.length} new job opportunities to review, ranked for your IT profile. Want to apply to any of them? Open your dashboard, prepare the draft, and approve each email after reviewing it.\n\n` +
     jobs
       .map(
         (j, i) =>
-          `${i + 1}. ${j.title}\n${j.company || "Empresa sin informar"} · ${j.area} · ${j.location}\n${j.salary || "Sueldo sin informar"}${j.pay === "usd_eur" ? " · USD/EUR" : ""}\n${j.url}\nRevisar: ${new URL(`/?oferta=${j.id}`, base).toString()}\n${j.warnings.join(" ")}`
+          `${i + 1}. ${j.title}\n${j.company || "Company not listed"} · ${j.area} · ${j.location}\n${j.salary || "Salary not listed"}${j.pay === "usd_eur" ? " · USD/EUR" : ""}\n${j.url}\nReview: ${new URL(`/?oferta=${j.id}`, base).toString()}\n${j.warnings.join(" ")}`
       )
       .join("\n\n") +
-    `\n\nNo se envió ninguna postulación. Los enlaces sólo abren el panel. Podés desactivar estas alertas en Perfil y CV.`;
+    `\n\nNo application has been sent. These links only open your dashboard. You can disable alerts in Profile & CV.`;
   const id = randomUUID();
   const payload: MailPayload = {
     from,
     to: [settings.email],
-    subject: `OpenJobs · ${jobs.length} ofertas nuevas`,
+    subject: `OpenJobs · ${jobs.length} new opportunities`,
     text,
     jobIds: jobs.map(j => j.id)
   };
