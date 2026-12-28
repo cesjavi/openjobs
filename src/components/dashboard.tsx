@@ -215,6 +215,17 @@ function matchesFilterQuery(j: Job, rawQuery: string, categoryLabel: string): bo
   return tokens.every(tok => haystack.includes(tok));
 }
 
+function isAtsJob(j: Job): boolean {
+  return /^ATS\b/i.test(j.source);
+}
+
+function atsBadgeLabel(j: Job): string | null {
+  const m = j.source.match(/^ATS\s*\(([^)]+)\)/i);
+  return m ? `ATS · ${m[1]}` : isAtsJob(j) ? "ATS" : null;
+}
+
+const DEFAULT_ATS_PREVIEW = ["Vercel", "Stripe", "GitLab", "Cloudflare", "Figma", "Linear", "Supabase", "Notion"];
+
 function inferManualPay(salary: string, description: string): Job["pay"] {
   const all = `${salary} ${description}`.toLowerCase();
   if (/\b(usd|eur|euros?|dolares|dollars?)\b|us\$|u\$s|€|\$\s?\d{2,3}\s?k\b/.test(all)) return "usd_eur";
@@ -244,6 +255,7 @@ export default function Dashboard() {
   const [zone, setZone] = useState<Area | "todas">("Local");
   const [query, setQuery] = useState("");
   const [hardOnly, setHardOnly] = useState(false);
+  const [atsOnly, setAtsOnly] = useState(false);
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Job | null>(null);
@@ -299,6 +311,34 @@ export default function Dashboard() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  async function runAuthenticatedSearch(overrideSettings?: Settings) {
+    if (!data || data.demo) return;
+    setBusy(true);
+    try {
+      const target = overrideSettings || data.settings;
+      if (overrideSettings) {
+        await api("settings", "PUT", { ...overrideSettings, alertConsent: false }, t.genericError);
+      }
+      const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
+      if (r.state !== "completed" && r.state !== "partial") {
+        throw new Error(r.detail || t.toast.searchFailedFallback);
+      }
+      const updated = await refresh();
+      setCategory("todas");
+      setQuery("");
+      setHardOnly(false);
+      setAtsOnly(false);
+      const localMatchCount = updated.jobs.filter(j => j.status !== "descartada" && matchesLocalRegion(j, target.localCountry)).length;
+      if (localMatchCount > 0) setZone("Local");
+      else if (updated.jobs.some(j => j.status !== "descartada")) setZone("todas");
+      setToast(t.toast.searchDone);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : t.toast.searchError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveLocalRegion(rawPlace: string) {
     if (!data) return;
     const place = rawPlace.trim().slice(0, 80);
@@ -320,6 +360,10 @@ export default function Dashboard() {
       }
       return;
     }
+    if (place && data.ready.search) {
+      await runAuthenticatedSearch(nextSettings);
+      return;
+    }
     await action(
       () => api("settings", "PUT", { ...nextSettings, alertConsent: false }, t.genericError),
       place ? t.toast.localSaved(place) : t.toast.localCleared
@@ -331,6 +375,7 @@ export default function Dashboard() {
     setCategory("todas");
     setQuery("");
     setHardOnly(false);
+    setAtsOnly(false);
     const profile: SearchProfile = {
       primarySkills: current.primarySkills,
       bonusSkills: current.bonusSkills,
@@ -440,6 +485,7 @@ export default function Dashboard() {
   const saved = data.jobs.filter(j => j.status === "guardada").length;
   const fresh = data.jobs.filter(j => j.status === "nueva").length;
   const sent = data.deliveries.filter(d => d.kind === "application" && d.state === "sent").length;
+  const atsCount = data.jobs.filter(j => j.status !== "descartada" && isAtsJob(j)).length;
   const filtered = data.jobs.filter(
     j =>
       j.status !== "descartada" &&
@@ -447,6 +493,7 @@ export default function Dashboard() {
       (category === "todas" || j.category === category) &&
       (zone === "todas" || (zone === "Local" ? matchesLocalRegion(j, data.settings.localCountry) : j.area === zone)) &&
       (!hardOnly || j.pay === "usd_eur") &&
+      (!atsOnly || isAtsJob(j)) &&
       matchesFilterQuery(j, query, t.categories[j.category])
   );
   const latest = data.runs[0];
@@ -573,24 +620,18 @@ export default function Dashboard() {
                 className="button primary"
                 disabled={busy || (!data.demo && !data.ready.search)}
                 onClick={() => {
+                  const skills = parseTags(quickSkills);
+                  const next: Settings = {
+                    ...data.settings,
+                    primarySkills: skills,
+                    categories: [...CATEGORIES],
+                    localCountry: quickLocal.trim().slice(0, 80)
+                  };
                   if (data.demo) {
-                    const skills = parseTags(quickSkills);
-                    const next: Settings = {
-                      ...data.settings,
-                      primarySkills: skills,
-                      categories: [...CATEGORIES],
-                      localCountry: quickLocal.trim().slice(0, 80)
-                    };
                     saveGuestSettings(next);
                     runGuestSearch(next);
                   } else {
-                    action(async () => {
-                      const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
-                      if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
-                      setCategory("todas");
-                      setQuery("");
-                      setHardOnly(false);
-                    }, t.toast.searchDone);
+                    runAuthenticatedSearch(next);
                   }
                 }}
               >
@@ -620,10 +661,10 @@ export default function Dashboard() {
           <History data={data} locale={locale} t={t} onRetry={setRetry} />
         ) : (
           <>
-            {data.demo && tab === "ofertas" && (
+            {tab === "ofertas" && (
               <section className="quick-search-card" aria-label={t.quickSearch.ariaLabel}>
                 <div className="quick-search-head">
-                  <strong>{t.quickSearch.title}</strong>
+                  <strong>{data.demo ? t.quickSearch.titleGuest : t.quickSearch.titleUser}</strong>
                   <small>{t.quickSearch.subtitle}</small>
                 </div>
                 <div className="preset-row">
@@ -631,13 +672,17 @@ export default function Dashboard() {
                     <button
                       key={p.label.en}
                       type="button"
-                      disabled={busy}
+                      disabled={busy || (!data.demo && !data.ready.search)}
                       onClick={() => {
                         const next: Settings = { ...data.settings, headline: p.headline, primarySkills: p.primarySkills, bonusSkills: p.bonusSkills, categories: p.categories, localCountry: quickLocal.trim().slice(0, 80) };
-                        saveGuestSettings(next);
-                        setData(prev => (prev ? { ...prev, settings: next } : prev));
                         setQuickSkills(p.primarySkills.join(", "));
-                        runGuestSearch(next);
+                        if (data.demo) {
+                          saveGuestSettings(next);
+                          setData(prev => (prev ? { ...prev, settings: next } : prev));
+                          runGuestSearch(next);
+                        } else {
+                          runAuthenticatedSearch(next);
+                        }
                       }}
                     >
                       {p.label[locale]}
@@ -654,9 +699,13 @@ export default function Dashboard() {
                       categories: [...CATEGORIES],
                       localCountry: quickLocal.trim().slice(0, 80)
                     };
-                    saveGuestSettings(next);
-                    setData(prev => (prev ? { ...prev, settings: next } : prev));
-                    runGuestSearch(next);
+                    if (data.demo) {
+                      saveGuestSettings(next);
+                      setData(prev => (prev ? { ...prev, settings: next } : prev));
+                      runGuestSearch(next);
+                    } else {
+                      runAuthenticatedSearch(next);
+                    }
                   }}
                 >
                   <input
@@ -678,13 +727,13 @@ export default function Dashboard() {
                     value={data.settings.seniority}
                     onChange={e => {
                       const next: Settings = { ...data.settings, seniority: e.target.value as Seniority };
-                      saveGuestSettings(next);
+                      if (data.demo) saveGuestSettings(next);
                       setData(prev => (prev ? { ...prev, settings: next } : prev));
                     }}
                   >
                     {SENIORITIES.map(lvl => <option key={lvl} value={lvl}>{t.seniorities[lvl]}</option>)}
                   </select>
-                  <button className="button primary" disabled={busy}>
+                  <button className="button primary" disabled={busy || (!data.demo && !data.ready.search)}>
                     {busy ? <Loader2 className="spin" size={16} /> : <Search size={16} />}
                     {t.quickSearch.submit}
                   </button>
@@ -756,10 +805,16 @@ export default function Dashboard() {
                   </form>
                 )}
 
-                <label className="checkbox compact">
-                  <input type="checkbox" checked={hardOnly} onChange={e => setHardOnly(e.target.checked)} />
-                  {t.offers.hardCurrencyOnly}
-                </label>
+                <div className="filter-checks">
+                  <label className="checkbox compact">
+                    <input type="checkbox" checked={hardOnly} onChange={e => setHardOnly(e.target.checked)} />
+                    {t.offers.hardCurrencyOnly}
+                  </label>
+                  <label className="checkbox compact">
+                    <input type="checkbox" checked={atsOnly} onChange={e => setAtsOnly(e.target.checked)} />
+                    {t.offers.atsOnly}
+                  </label>
+                </div>
 
                 <div className="job-list">
                   {filtered.length ? (
@@ -813,6 +868,7 @@ export default function Dashboard() {
                         setZone("todas");
                         setQuery("");
                         setHardOnly(false);
+                        setAtsOnly(false);
                       }}
                     />
                   )}
@@ -837,6 +893,17 @@ export default function Dashboard() {
                     {data.ready.search ? t.rightRail.dailyEnabled : t.rightRail.dailyPending}
                   </div>
                   <small>{t.rightRail.dailyNote}</small>
+                </div>
+
+                <div className="rail-card">
+                  <div className="rail-heading"><BriefcaseBusiness size={18} /><h3>{t.rightRail.atsTitle}</h3></div>
+                  <p>{t.rightRail.atsSummary(atsCount, (data.settings.atsBoards || []).length)}</p>
+                  <div className="ats-tags">
+                    {[...(data.settings.atsBoards || []).slice(0, 4), ...DEFAULT_ATS_PREVIEW].slice(0, 8).map(item => (
+                      <span key={item}>{item}</span>
+                    ))}
+                  </div>
+                  <button className="text-button" onClick={() => setTab("perfil")}>{t.rightRail.atsCta} <ChevronRight size={15} /></button>
                 </div>
 
                 <div className="rail-card">
@@ -1155,6 +1222,7 @@ function JobCard({
         <span>
           <span className={`category-pill ${j.category}`}>{t.categories[j.category]}</span>
           <span className={`area-pill ${j.area}`}>{t.areas[j.area]}</span>
+          {atsBadgeLabel(j) && <span className="ats-pill">{atsBadgeLabel(j)}</span>}
         </span>
         <span>
           <button className="icon-button" aria-label={t.jobCard.discardAria} disabled={disabled} onClick={onDiscard}><X size={17} /></button>

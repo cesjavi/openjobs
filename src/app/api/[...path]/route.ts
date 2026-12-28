@@ -130,8 +130,8 @@ async function route(req: Request, context: Context) {
   }
 
   if (key === "search" && method === "POST") {
-    if (!(await rateLimit(`search:manual:${userId}`, 3, 3600))) {
-      throw new HttpError("You already ran three manual searches this hour. Please try again later.", 429);
+    if (!(await rateLimit(`search:manual:${userId}`, 20, 3600))) {
+      throw new HttpError("You reached the hourly manual search limit. Please try again later.", 429);
     }
     return json(await runSearchForUser(userId, false));
   }

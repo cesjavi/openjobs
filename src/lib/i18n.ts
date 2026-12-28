@@ -154,7 +154,8 @@ export interface Messages {
   };
   quickSearch: {
     ariaLabel: string;
-    title: string;
+    titleGuest: string;
+    titleUser: string;
     subtitle: string;
     skillsAria: string;
     skillsPlaceholder: string;
@@ -185,6 +186,7 @@ export interface Messages {
     localBarPlaceholder: string;
     localBarSave: string;
     hardCurrencyOnly: string;
+    atsOnly: string;
     addOffer: string;
     emptyEyebrow: string;
     emptyHasJobsTitle: string;
@@ -217,6 +219,9 @@ export interface Messages {
     alertsAuthorized: (email: string) => string;
     alertsHint: string;
     alertsCta: string;
+    atsTitle: string;
+    atsSummary: (count: number, customCount: number) => string;
+    atsCta: string;
     exploreTitle: string;
     exploreBody: string;
     linkedinRemote: string;
@@ -537,7 +542,8 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     quickSearch: {
       ariaLabel: "Quick search by role or skills",
-      title: "Pick a role or stack and search without signing up",
+      titleGuest: "Pick a role or stack and search without signing up",
+      titleUser: "Quick search by role, description, or zone",
       subtitle: "Live search across Talent.com, ATS boards (Greenhouse / Ashby / Lever), Get on Board, Himalayas, Jobicy, Remotive, and Arbeitnow",
       skillsAria: "Job title, description, or skills",
       skillsPlaceholder: "Job or description (e.g. store clerk, kitchen helper, manicurist, React...)",
@@ -568,6 +574,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       localBarPlaceholder: "Country, city, or zone (e.g. Palermo, Zona Oeste, Rosario, Argentina)",
       localBarSave: "Apply",
       hardCurrencyOnly: "Only jobs mentioning USD or EUR pay",
+      atsOnly: "Only direct ATS jobs (Greenhouse / Ashby / Lever)",
       addOffer: "Want to add a job (street sweeper, manicurist, customer service, LinkedIn, etc.)? Add it here",
       emptyEyebrow: "PERSONALIZED JOB PROFILE",
       emptyHasJobsTitle: "Try different filters.",
@@ -600,6 +607,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       alertsAuthorized: email => `Alerts authorized for ${email}.`,
       alertsHint: "Enable alerts whenever you want. Every application is approved separately.",
       alertsCta: "Configure profile & alerts",
+      atsTitle: "Direct ATS boards",
+      atsSummary: (count, customCount) =>
+        `${count} direct ATS listings on your board · 14 built-in companies${customCount > 0 ? ` + ${customCount} custom` : ""}.`,
+      atsCta: "Manage ATS companies",
       exploreTitle: "You can also explore",
       exploreBody: "Opens each site using your primary stack. If a posting catches your eye, add it with its link.",
       linkedinRemote: "LinkedIn (remote)",
@@ -921,7 +932,8 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     quickSearch: {
       ariaLabel: "Búsqueda rápida por rubro o habilidades",
-      title: "Elegí tu rubro o stack y buscá sin registrarte",
+      titleGuest: "Elegí tu rubro o stack y buscá sin registrarte",
+      titleUser: "Búsqueda rápida por puesto, descripción o zona",
       subtitle: "Búsqueda en vivo en Talent.com, ATS (Greenhouse / Ashby / Lever), Get on Board, Himalayas, Jobicy, Remotive y Arbeitnow",
       skillsAria: "Puesto, descripción o habilidades",
       skillsPlaceholder: "Puesto o descripción (ej. vendedor de ropa, ayudante de cocina, manicurista...)",
@@ -952,6 +964,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       localBarPlaceholder: "País, ciudad o zona (ej. Palermo, Zona Oeste, Rosario, Argentina)",
       localBarSave: "Aplicar",
       hardCurrencyOnly: "Sólo ofertas que indican pago en USD o EUR",
+      atsOnly: "Sólo vacantes directas de ATS (Greenhouse / Ashby / Lever)",
       addOffer: "¿Querés cargar otro trabajo (barrendero, manicurista, atención al público, LinkedIn, etc.)? Agregalo acá",
       emptyEyebrow: "PERFIL LABORAL PERSONALIZADO",
       emptyHasJobsTitle: "Probá con otros filtros.",
@@ -984,6 +997,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       alertsAuthorized: email => `Alertas autorizadas a ${email}.`,
       alertsHint: "Activá las alertas cuando quieras. Cada postulación se aprueba por separado.",
       alertsCta: "Configurar perfil y alertas",
+      atsTitle: "Boards directos de ATS",
+      atsSummary: (count, customCount) =>
+        `${count} vacantes directas de ATS en tu panel · 14 empresas base${customCount > 0 ? ` + ${customCount} propias` : ""}.`,
+      atsCta: "Administrar empresas ATS",
       exploreTitle: "También podés explorar",
       exploreBody: "Se abren en cada sitio usando tu stack principal. Si te interesa un aviso, agregalo con su enlace.",
       linkedinRemote: "LinkedIn (remoto)",
