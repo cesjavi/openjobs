@@ -1033,8 +1033,8 @@ function AuthScreen({
       <div className="login-illustration">
         <span className="login-sparkle"><Code size={36} /></span>
         <p className="eyebrow">{t.auth.eyebrow}</p>
-        <h1>{t.auth.heroLine1}<br />{t.auth.heroLine2}<br /><em>{t.auth.heroEm}</em></h1>
-        <p>{t.auth.heroBodyLine1}<br />{t.auth.heroBodyLine2}</p>
+        <h1>{t.auth.heroLine1} <br />{t.auth.heroLine2} <br /><em>{t.auth.heroEm}</em></h1>
+        <p>{t.auth.heroBodyLine1} <br />{t.auth.heroBodyLine2}</p>
         <div className="login-tags">
           <span><Globe size={14} /> {t.auth.tagStack}</span>
           <span><ShieldCheck size={14} /> {t.auth.tagEncrypted}</span>
