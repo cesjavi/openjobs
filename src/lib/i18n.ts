@@ -311,6 +311,9 @@ export interface Messages {
     bonusSkillsPlaceholder: string;
     excludeLabel: string;
     excludePlaceholder: string;
+    atsBoardsLabel: string;
+    atsBoardsPlaceholder: string;
+    atsBoardsHelp: string;
     seniorityLabel: string;
     categoriesTitle: string;
     regionsTitle: string;
@@ -535,7 +538,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Quick search by role or skills",
       title: "Pick a role or stack and search without signing up",
-      subtitle: "Live local & remote search across Talent.com, Get on Board, Himalayas, Jobicy, Remotive, and Arbeitnow",
+      subtitle: "Live search across Talent.com, ATS boards (Greenhouse / Ashby / Lever), Get on Board, Himalayas, Jobicy, Remotive, and Arbeitnow",
       skillsAria: "Job title, description, or skills",
       skillsPlaceholder: "Job or description (e.g. store clerk, kitchen helper, manicurist, React...)",
       localAria: "Local country, city, or zone",
@@ -694,6 +697,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       bonusSkillsPlaceholder: "e.g. Cash handling, Gel nails, Driving license, AWS",
       excludeLabel: "Keywords to exclude in titles",
       excludePlaceholder: "e.g. Unpaid, Intern, WordPress",
+      atsBoardsLabel: "Custom ATS company boards (Greenhouse / Ashby / Lever, comma-separated)",
+      atsBoardsPlaceholder: "e.g. greenhouse:anthropic, ashby:openai, lever:company, or board URL",
+      atsBoardsHelp: "We already search 14 curated Greenhouse & Ashby boards (Vercel, Stripe, GitLab, Cloudflare, Figma, Linear, Supabase, Notion, etc.). Add any extra companies here.",
       seniorityLabel: "Target experience level",
       categoriesTitle: "Active job categories:",
       regionsTitle: "Work mode & regions:",
@@ -916,7 +922,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Búsqueda rápida por rubro o habilidades",
       title: "Elegí tu rubro o stack y buscá sin registrarte",
-      subtitle: "Búsqueda local y remota en vivo en Talent.com, Get on Board, Himalayas, Jobicy, Remotive y Arbeitnow",
+      subtitle: "Búsqueda en vivo en Talent.com, ATS (Greenhouse / Ashby / Lever), Get on Board, Himalayas, Jobicy, Remotive y Arbeitnow",
       skillsAria: "Puesto, descripción o habilidades",
       skillsPlaceholder: "Puesto o descripción (ej. vendedor de ropa, ayudante de cocina, manicurista...)",
       localAria: "País, ciudad o zona local",
@@ -1075,6 +1081,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       bonusSkillsPlaceholder: "Ej. Manejo de caja, Uñas esculpidas, Registro de conducir, AWS",
       excludeLabel: "Palabras a excluir en títulos",
       excludePlaceholder: "Ej. Ad honorem, Pasantía, WordPress",
+      atsBoardsLabel: "Empresas en ATS (Greenhouse / Ashby / Lever, separadas por coma)",
+      atsBoardsPlaceholder: "Ej. greenhouse:anthropic, ashby:openai, lever:empresa o URL del board",
+      atsBoardsHelp: "Ya consultamos 14 boards reales de Greenhouse y Ashby (Vercel, Stripe, GitLab, Cloudflare, Figma, Linear, Supabase, Notion, etc.). Sumá acá cualquier empresa extra que quieras seguir.",
       seniorityLabel: "Nivel de experiencia buscado",
       categoriesTitle: "Rubros y categorías activas:",
       regionsTitle: "Modalidad y regiones:",

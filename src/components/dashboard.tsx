@@ -343,7 +343,8 @@ export default function Dashboard() {
       usCanada: current.usCanada,
       localCountry: current.localCountry,
       euWorkPermit: current.euWorkPermit,
-      usWorkPermit: current.usWorkPermit
+      usWorkPermit: current.usWorkPermit,
+      atsBoards: current.atsBoards || []
     };
     setBusy(true);
     try {
@@ -1203,6 +1204,7 @@ function Profile({
   const [primaryText, setPrimaryText] = useState(data.settings.primarySkills.join(", "));
   const [bonusText, setBonusText] = useState(data.settings.bonusSkills.join(", "));
   const [excludeText, setExcludeText] = useState(data.settings.excludeKeywords.join(", "));
+  const [atsText, setAtsText] = useState((data.settings.atsBoards || []).join(", "));
   const [consent, setConsent] = useState(false);
 
   function applyPreset(p: typeof JOB_PRESETS[number]) {
@@ -1225,7 +1227,8 @@ function Profile({
       ...s,
       primarySkills: parseTags(primaryText),
       bonusSkills: parseTags(bonusText),
-      excludeKeywords: parseTags(excludeText)
+      excludeKeywords: parseTags(excludeText),
+      atsBoards: parseTags(atsText).slice(0, 20)
     };
     if (data.demo) {
       onGuestSave(nextSettings);
@@ -1271,6 +1274,11 @@ function Profile({
             {t.profile.excludeLabel}
             <input value={excludeText} onChange={e => setExcludeText(e.target.value)} placeholder={t.profile.excludePlaceholder} />
           </label>
+          <label>
+            {t.profile.atsBoardsLabel}
+            <input value={atsText} onChange={e => setAtsText(e.target.value)} placeholder={t.profile.atsBoardsPlaceholder} />
+          </label>
+          <p className="help">{t.profile.atsBoardsHelp}</p>
 
           <label>
             {t.profile.seniorityLabel}

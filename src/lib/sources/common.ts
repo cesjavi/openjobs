@@ -18,12 +18,15 @@ export function merge(into: SourceResult, r: SourceResult) {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote" | "latam" | "usCanada" | "localCountry">) {
-  const list: ("google" | "jooble" | "talent" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow")[] = [];
+export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote" | "latam" | "usCanada" | "localCountry" | "atsBoards">) {
+  const list: ("google" | "jooble" | "talent" | "ats" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow")[] = [];
   if (process.env.SERPAPI_API_KEY) list.push("google");
   if (process.env.JOOBLE_API_KEY) list.push("jooble");
   if (process.env.TALENT_ENABLED !== "false" && (profile.localCountry.trim() || profile.latam || profile.europe || profile.usCanada)) {
     list.push("talent");
+  }
+  if (process.env.ATS_ENABLED !== "false" && ((profile.atsBoards && profile.atsBoards.length > 0) || profile.remote || profile.europe || profile.usCanada || profile.latam)) {
+    list.push("ats");
   }
   if (process.env.GETONBRD_ENABLED !== "false" && (profile.latam || profile.remote || profile.localCountry.trim())) {
     list.push("getonbrd");
@@ -39,6 +42,7 @@ export const SOURCE_NAMES = {
   google: "Google Jobs (SerpAPI)",
   jooble: "Jooble",
   talent: "Talent.com",
+  ats: "ATS (Greenhouse / Ashby / Lever)",
   getonbrd: "Get on Board",
   himalayas: "Himalayas",
   jobicy: "Jobicy",

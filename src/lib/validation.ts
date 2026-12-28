@@ -25,6 +25,10 @@ const skillList = z
   .max(25)
   .transform(arr => [...new Set(arr)]);
 
+const atsBoardList = z
+  .array(z.string().trim().min(1).max(160).refine(s => !/[\r\n\u0000]/.test(s)))
+  .max(20)
+  .transform(arr => [...new Set(arr)]);
 export const registerSchema = z.object({
   name: line(100),
   email,
@@ -56,6 +60,7 @@ export const settingsSchema = z
     localCountry: z.string().trim().max(80),
     euWorkPermit: z.boolean(),
     usWorkPermit: z.boolean(),
+    atsBoards: atsBoardList.optional().default([]),
     alertConsent: z.boolean().optional()
   })
   .refine(s => !s.alertsEnabled || !!s.email, "Enter your email address to receive alerts.")
@@ -74,7 +79,8 @@ export const publicSearchSchema = z
     usCanada: z.boolean(),
     localCountry: z.string().trim().max(80),
     euWorkPermit: z.boolean(),
-    usWorkPermit: z.boolean()
+    usWorkPermit: z.boolean(),
+    atsBoards: atsBoardList.optional().default([])
   })
   .refine(s => s.remote || s.europe || s.latam || s.usCanada || !!s.localCountry, "Enable at least one region or work mode.");
 

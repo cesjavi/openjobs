@@ -4,6 +4,7 @@ import { q } from "./db";
 import { fetchJooble } from "./sources/jooble";
 import { fetchGoogleJobs } from "./sources/google-jobs";
 import { fetchTalent } from "./sources/talent";
+import { fetchAtsBoards } from "./sources/ats";
 import { fetchGetOnBoard } from "./sources/getonbrd";
 import { fetchHimalayas } from "./sources/himalayas";
 import { fetchJobicy } from "./sources/jobicy";
@@ -41,6 +42,7 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
     if (sources.includes("google")) tasks.push(fetchGoogleJobs(deadline - 45000, settings));
     if (sources.includes("jooble")) tasks.push(fetchJooble(deadline - 45000, settings));
     if (sources.includes("talent")) tasks.push(fetchTalent(deadline - 45000, settings));
+    if (sources.includes("ats")) tasks.push(fetchAtsBoards(deadline - 45000, settings));
     if (sources.includes("getonbrd")) tasks.push(fetchGetOnBoard(deadline - 45000, settings));
     if (sources.includes("himalayas")) tasks.push(fetchHimalayas(deadline - 45000, settings));
     if (sources.includes("jobicy")) tasks.push(fetchJobicy(deadline - 45000, settings));
@@ -122,9 +124,12 @@ export async function runPublicSearch(profile: SearchProfile) {
   }
   // Generous deadline (55s) so public sources can respond reliably.
   const deadline = Date.now() + 55000;
-  const active: ("talent" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow" | "jooble" | "google")[] = [];
+  const active: ("talent" | "ats" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow" | "jooble" | "google")[] = [];
   if (process.env.TALENT_ENABLED !== "false" && (profile.localCountry.trim() || profile.latam || profile.europe || profile.usCanada)) {
     active.push("talent");
+  }
+  if (process.env.ATS_ENABLED !== "false" && ((profile.atsBoards && profile.atsBoards.length > 0) || profile.remote || profile.europe || profile.usCanada || profile.latam)) {
+    active.push("ats");
   }
   if (process.env.GETONBRD_ENABLED !== "false" && (profile.latam || profile.remote || profile.localCountry.trim())) {
     active.push("getonbrd");
@@ -139,6 +144,7 @@ export async function runPublicSearch(profile: SearchProfile) {
   const source = emptyResult();
   const tasks: Promise<SourceResult>[] = [];
   if (active.includes("talent")) tasks.push(fetchTalent(deadline, profile));
+  if (active.includes("ats")) tasks.push(fetchAtsBoards(deadline, profile));
   if (active.includes("getonbrd")) tasks.push(fetchGetOnBoard(deadline, profile));
   if (active.includes("himalayas")) tasks.push(fetchHimalayas(deadline, profile));
   if (active.includes("jobicy")) tasks.push(fetchJobicy(deadline, profile));

@@ -90,6 +90,7 @@ export interface SearchProfile {
   localCountry: string;
   euWorkPermit: boolean;
   usWorkPermit: boolean;
+  atsBoards?: string[];
 }
 
 export interface Settings extends SearchProfile {
@@ -113,7 +114,8 @@ export const DEFAULT_PROFILE: SearchProfile = {
   usCanada: false,
   localCountry: "",
   euWorkPermit: false,
-  usWorkPermit: false
+  usWorkPermit: false,
+  atsBoards: []
 };
 
 export function defaultSettings(name: string, email: string): Settings {
