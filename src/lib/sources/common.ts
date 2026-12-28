@@ -19,9 +19,10 @@ export function merge(into: SourceResult, r: SourceResult) {
 export const today = () => new Date().toISOString().slice(0, 10);
 
 export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote">) {
-  const list: ("google" | "jooble" | "jobicy" | "remotive" | "arbeitnow")[] = [];
+  const list: ("google" | "jooble" | "himalayas" | "jobicy" | "remotive" | "arbeitnow")[] = [];
   if (process.env.SERPAPI_API_KEY) list.push("google");
   if (process.env.JOOBLE_API_KEY) list.push("jooble");
+  if (process.env.HIMALAYAS_ENABLED !== "false") list.push("himalayas");
   if (process.env.JOBICY_ENABLED !== "false" && profile.remote) list.push("jobicy");
   if (process.env.REMOTIVE_ENABLED !== "false" && profile.remote) list.push("remotive");
   if (process.env.ARBEITNOW_ENABLED !== "false" && (profile.europe || profile.remote)) list.push("arbeitnow");
@@ -31,6 +32,7 @@ export function configuredSources(profile: Pick<SearchProfile, "europe" | "remot
 export const SOURCE_NAMES = {
   google: "Google Jobs (SerpAPI)",
   jooble: "Jooble",
+  himalayas: "Himalayas",
   jobicy: "Jobicy",
   remotive: "Remotive",
   arbeitnow: "Arbeitnow"

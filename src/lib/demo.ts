@@ -8,7 +8,7 @@ export const GUEST_DATA: DashboardData = {
   cvs: [],
   deliveries: [],
   runs: [],
-  sources: ["Jobicy", "Remotive", "Arbeitnow"],
+  sources: ["Himalayas", "Jobicy", "Remotive", "Arbeitnow"],
   ready: { database: false, source: true, search: true, mail: false, cvKey: false, ai: false, registration: true },
   searchTime: "08:00"
 };

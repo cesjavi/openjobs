@@ -68,6 +68,46 @@ function escapeRegExp(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const SKILL_SYNONYMS: [RegExp, string[]][] = [
+  [/\b(manicurista|manicura|nail technician|nails?|peluqueria|peluquero|barbero|barberia|estetica|esteticista|cosmetologa?)\b/, ["beauty", "salon", "cosmetology", "hair", "spa", "stylist", "esthetician", "wellness", "colorist"]],
+  [/\b(barrendero|barrendera|street sweeper|limpieza|maestranza|mantenimiento|electricista|plomero|carpintero|albanil|mecanico|jardinero)\b/, ["maintenance", "cleaning", "cleaner", "facility", "facilities", "janitor", "housekeeping", "technician", "handyman", "mechanic", "electrician", "plumber"]],
+  [/\b(atencion al publico|atencion al cliente|ventas|cajero|cajera|recepcion|recepcionista|mozo|camarero|mostrador|gastronomia)\b/, ["customer service", "customer support", "sales", "retail", "receptionist", "hospitality", "support specialist", "cashier", "client services"]],
+  [/\b(chofer|repartidor|deposito|cadete|fletero|autoelevador|logistica|operario)\b/, ["driver", "delivery", "warehouse", "logistics", "supply chain", "dispatch", "courier", "fleet", "inventory"]],
+  [/\b(administrativo|administrativa|secretaria|facturacion|contable|enfermeria|enfermero|cuidador|docente|maestro|profesor)\b/, ["admin", "administrative", "office assistant", "receptionist", "accounting", "nurse", "nursing", "healthcare", "caregiver", "teacher", "tutor", "education"]]
+];
+
+export function expandSearchTerms(skills: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of skills) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    out.push(clean);
+    const norm = normalize(clean);
+    for (const [pattern, syns] of SKILL_SYNONYMS) {
+      if (pattern.test(norm)) out.push(...syns);
+    }
+  }
+  return [...new Set(out)];
+}
+
+export function englishQueryTerms(skills: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of skills) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const norm = normalize(clean);
+    let matchedSyn = false;
+    for (const [pattern, syns] of SKILL_SYNONYMS) {
+      if (pattern.test(norm)) {
+        out.push(syns[0], syns[1]);
+        matchedSyn = true;
+      }
+    }
+    if (!matchedSyn) out.push(clean);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
 function skillRegex(raw: string): RegExp | null {
   const cleaned = lowerText(raw).trim();
   if (!cleaned) return null;
@@ -98,11 +138,11 @@ const DEVOPS = /\b(devops|sre|site reliability|platform engineer|cloud engineer|
 const DATA_TITLE = /\b(sql|database|dba|bases? de datos|data engineer|data analyst|bi developer|etl|analytics engineer|dbt|snowflake|spark|airflow)\b/;
 const BACKEND = /\b(back ?end|backend|api|microservices|server|software engineer|software developer|desarrollador|ingeniero|programador|architect|arquitecto)\b/;
 
-const BELLEZA = /\b(manicurista|manicura|manicurist|pedicurista|pedicura|nail tech|nail technician|nails?|unas|esculpidas|peluquer[oa]|peluqueria|barber[oa]?|barberia|hairdresser|stylist|estilista|esteticista|estetica|cosmetolog[oa]|cosmetology|maquillador[a]?|makeup|spa|masajista|massage|depilacion|pestanas|lash|cejas|brow)\b/;
-const OFICIOS = /\b(barrendero|barrendera|street sweeper|sweeper|limpieza|cleaner|cleaning|janitor|housekeeping|mucama|maestranza|mantenimiento|maintenance|electricista|electrician|plomero|plumber|fontanero|carpintero|carpenter|pintor|painter|albanil|construction|obra|mecanico|mechanic|jardinero|gardener|paisajista|soldador|welder|herrero|cerrajero|techista|vigilador|seguridad privada|guardia|portero|encargado de edificio|conserje|handyman)\b/;
-const ATENCION = /\b(atencion al publico|atencion al cliente|customer service|customer support|call center|vendedor[a]?|ventas|sales|retail|cajero|cajera|cashier|recepcionista|receptionist|mostrador|mesero|mesera|mozo|camarero|camarera|waiter|waitress|barista|bartender|cocinero|cocinera|ayudante de cocina|chef|bachero|panadero|pastelero|repositor|store clerk|shop assistant|hostess|anfitrion|telemarketer|promotor[a]?|gastronomia|hospitality|hotel)\b/;
-const LOGISTICA = /\b(chofer|driver|conductor|repartidor|delivery|courier|cadete|mensajero|fletero|camionero|truck driver|deposito|warehouse|almacen|operario|autoelevador|clarkista|forklift|logistica|logistics|despachante|stock|inventario|empaque|picker|packing)\b/;
-const ADMINISTRACION = /\b(administrativo|administrativa|admin assistant|office manager|secretaria|secretario|asistente administrativo|facturacion|contable|contador|accounting|recursos humanos|rrhh|enfermero|enfermera|nurse|cuidador[a]?|caregiver|acompanante terapeutico|farmacia|odontolog[oa]|medico|docente|maestro|maestra|profesor[a]?|teacher|tutor|ninera|babysitter|nanny)\b/;
+const BELLEZA = /\b(manicurista|manicura|manicurist|pedicurista|pedicura|nail tech|nail technician|nails?|unas|esculpidas|peluquer[oa]|peluqueria|barber[oa]?|barberia|hairdresser|stylist|estilista|esteticista|estetica|cosmetolog[oa]|cosmetology|colorist|beauty|salon|hair|maquillador[a]?|makeup|spa|masajista|massage|depilacion|pestanas|lash|cejas|brow|wellness)\b/;
+const OFICIOS = /\b(barrendero|barrendera|street sweeper|sweeper|limpieza|cleaner|cleaning|janitor|housekeeping|mucama|maestranza|mantenimiento|maintenance|facility|facilities|electricista|electrician|plomero|plumber|fontanero|carpintero|carpenter|pintor|painter|albanil|construction|obra|mecanico|mechanic|jardinero|gardener|paisajista|soldador|welder|herrero|cerrajero|techista|vigilador|seguridad privada|guardia|portero|encargado de edificio|conserje|handyman)\b/;
+const ATENCION = /\b(atencion al publico|atencion al cliente|customer service|customer support|customer success|client services|support specialist|support representative|call center|vendedor[a]?|ventas|sales|retail|cajero|cajera|cashier|recepcionista|receptionist|mostrador|mesero|mesera|mozo|camarero|camarera|waiter|waitress|barista|bartender|cocinero|cocinera|ayudante de cocina|chef|bachero|panadero|pastelero|repositor|store clerk|shop assistant|hostess|anfitrion|telemarketer|promotor[a]?|gastronomia|hospitality|hotel|servicemitarbeiter)\b/;
+const LOGISTICA = /\b(chofer|driver|conductor|repartidor|delivery|courier|cadete|mensajero|fletero|camionero|truck driver|deposito|warehouse|almacen|operario|autoelevador|clarkista|forklift|logistica|logistics|supply chain|dispatch|fleet|despachante|stock|inventario|empaque|picker|packing)\b/;
+const ADMINISTRACION = /\b(administrativo|administrativa|administrative|admin assistant|office assistant|office manager|secretaria|secretario|asistente administrativo|facturacion|contable|contador|accounting|recursos humanos|rrhh|human resources|recruiter|enfermero|enfermera|nurse|nursing|cuidador[a]?|caregiver|acompanante terapeutico|farmacia|odontolog[oa]|medico|healthcare|docente|maestro|maestra|profesor[a]?|teacher|tutor|education|ninera|babysitter|nanny)\b/;
 
 const REMOTE_LOC = /\b(remote|remoto|remota|teletrabajo|home office|work from home|wfh|anywhere|worldwide|distributed)\b/;
 const REMOTE_TEXT = /\b(fully remote|100 remote|remote first|remote position|remote role|remote job|work from home|trabajo remoto|100 remoto|modalidad remota|teletrabajo)\b/;
@@ -172,7 +212,7 @@ export function categorize(title: string, description: string, profile: SearchPr
     if (countSkill(tl, ex) > 0) return null;
   }
 
-  const primary = profile.primarySkills.map(s => s.trim()).filter(Boolean);
+  const primary = expandSearchTerms(profile.primarySkills);
   if (primary.length > 0) {
     const titleHits = primary.filter(s => countSkill(tl, s) > 0);
     const bodyHits = primary.filter(s => countSkill(bl, s) > 0);
@@ -268,7 +308,7 @@ function scoreAndWarn(
     area === "Local" ? 40 :
     area === "Europa" || area === "Latinoamérica" ? 35 : 30;
 
-  const primary = profile.primarySkills.map(s => s.trim()).filter(Boolean);
+  const primary = expandSearchTerms(profile.primarySkills);
   const primaryInTitle = primary.filter(s => countSkill(titleLower, s) > 0).length;
   const primaryInAll = primary.filter(s => countSkill(allLower, s) > 0).length;
   if (primaryInTitle > 0) score += 20;

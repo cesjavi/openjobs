@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { canonicalUrl, plain } from "../rules";
+import { canonicalUrl, englishQueryTerms, isItOnlyProfile, plain } from "../rules";
 import { rateLimit } from "../store";
 import type { SearchProfile } from "../types";
 import { emptyResult, today, type SourceResult } from "./common";
@@ -17,34 +17,45 @@ const jobSchema = z.object({
   publication_date: z.string().optional()
 });
 
-export function remotiveSearches(profile: SearchProfile): string[] {
-  const skills = profile.primarySkills.map(s => s.trim()).filter(Boolean).slice(0, 2);
-  return skills.length ? skills : ["developer"];
+export function remotiveSearches(profile: SearchProfile): { search: string; category?: string }[] {
+  const itOnly = isItOnlyProfile(profile);
+  const terms = englishQueryTerms(profile.primarySkills).slice(0, 2);
+  if (itOnly) {
+    return (terms.length ? terms : ["developer"]).map(search => ({ search, category: "software-dev" }));
+  }
+  const queries: { search: string; category?: string }[] = terms.map(search => ({ search }));
+  if (profile.categories.includes("atencion")) queries.push({ search: "", category: "customer-support" });
+  if (profile.categories.includes("administracion")) queries.push({ search: "", category: "human-resources" });
+  if (!queries.length) queries.push({ search: "", category: "all-others" });
+  return queries.slice(0, 3);
 }
 
 export async function fetchRemotive(deadline: number, profile: SearchProfile): Promise<SourceResult> {
   const r = emptyResult();
-  for (const search of remotiveSearches(profile)) {
+  for (const item of remotiveSearches(profile)) {
+    const label = item.search || item.category || "all";
     if (Date.now() > deadline - 15000) {
       r.errors.push("Time budget reached; some queries were skipped.");
       r.truncated = true;
       return r;
     }
-    if (!(await rateLimit(`remotive:${today()}`, 20, 86400))) {
+    if (!(await rateLimit(`remotive:${today()}`, 30, 86400))) {
       r.errors.push("Daily limit for Remotive reached.");
       r.truncated = true;
       return r;
     }
     r.requests++;
     try {
-      const params = new URLSearchParams({ category: "software-dev", search, limit: "50" });
+      const params = new URLSearchParams({ limit: "50" });
+      if (item.category) params.set("category", item.category);
+      if (item.search) params.set("search", item.search);
       const response = await fetch(`https://remotive.com/api/remote-jobs?${params.toString()}`, {
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(20000)
       });
       if (!response.ok) {
-        r.errors.push(`Remotive: HTTP ${response.status} for "${search}".`);
+        r.errors.push(`Remotive: HTTP ${response.status} for "${label}".`);
         continue;
       }
       const data = responseSchema.parse(await response.json());
@@ -74,7 +85,7 @@ export async function fetchRemotive(deadline: number, profile: SearchProfile): P
         }
       }
     } catch {
-      r.errors.push(`Could not complete Remotive query "${search}".`);
+      r.errors.push(`Could not complete Remotive query "${label}".`);
     }
   }
   return r;

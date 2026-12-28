@@ -211,6 +211,10 @@ export default function Dashboard() {
 
   async function runGuestSearch(overrideProfile?: Settings) {
     const current = overrideProfile || data?.settings || GUEST_DATA.settings;
+    setCategory("todas");
+    setZone("todas");
+    setQuery("");
+    setHardOnly(false);
     const profile: SearchProfile = {
       primarySkills: current.primarySkills,
       bonusSkills: current.bonusSkills,
@@ -320,7 +324,17 @@ export default function Dashboard() {
   );
   const latest = data.runs[0];
   const firstName = data.settings.name.split(" ")[0] || t.pageHead.greetingFallback;
-  const primarySearchTerm = encodeURIComponent(data.settings.primarySkills[0] || "software developer");
+  const primaryTermRaw = data.settings.primarySkills[0] || "software developer";
+  const primarySearchTerm = encodeURIComponent(primaryTermRaw);
+  const localTermRaw = data.settings.localCountry.trim();
+  const isGeneralProfile = data.settings.categories.some(c => ["atencion", "oficios", "belleza", "logistica", "administracion", "otros"].includes(c));
+  const googleJobsQuery = encodeURIComponent([primaryTermRaw, localTermRaw || (isGeneralProfile ? "trabajo empleo" : "remote jobs")].filter(Boolean).join(" "));
+  const computrabajoSlug = primaryTermRaw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "trabajo";
   const stackEyebrow = data.settings.primarySkills.length
     ? data.settings.primarySkills.slice(0, 5).join(" · ")
     : t.pageHead.defaultEyebrow;
@@ -433,6 +447,10 @@ export default function Dashboard() {
                     action(async () => {
                       const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
                       if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
+                      setCategory("todas");
+                      setZone("todas");
+                      setQuery("");
+                      setHardOnly(false);
                     }, t.toast.searchDone);
                   }
                 }}
@@ -608,7 +626,18 @@ export default function Dashboard() {
                       />
                     ))
                   ) : (
-                    <Empty hasJobs={data.jobs.length > 0} demo={!!data.demo} categories={data.settings.categories} t={t} />
+                    <Empty
+                      hasJobs={data.jobs.filter(j => j.status !== "descartada").length > 0}
+                      demo={!!data.demo}
+                      categories={data.settings.categories}
+                      t={t}
+                      onClearFilters={() => {
+                        setCategory("todas");
+                        setZone("todas");
+                        setQuery("");
+                        setHardOnly(false);
+                      }}
+                    />
                   )}
                 </div>
 
@@ -646,10 +675,20 @@ export default function Dashboard() {
                 <div className="rail-card sources">
                   <h3>{t.rightRail.exploreTitle}</h3>
                   <p>{t.rightRail.exploreBody}</p>
-                  <SourceLink href={`https://www.linkedin.com/jobs/search/?keywords=${primarySearchTerm}&f_WT=2`}>{t.rightRail.linkedinRemote}</SourceLink>
-                  <SourceLink href="https://www.getonbrd.com/jobs">{t.rightRail.getOnBoard}</SourceLink>
-                  <SourceLink href={`https://weworkremotely.com/remote-jobs/search?term=${primarySearchTerm}`}>{t.rightRail.weWorkRemotely}</SourceLink>
-                  <SourceLink href={`https://www.google.com/search?q=${primarySearchTerm}+remote+jobs&ibp=htl;jobs`}>{t.rightRail.googleJobs}</SourceLink>
+                  <SourceLink href={`https://www.google.com/search?q=${googleJobsQuery}&ibp=htl;jobs`}>{t.rightRail.googleJobs}</SourceLink>
+                  {isGeneralProfile ? (
+                    <>
+                      <SourceLink href={`https://ar.computrabajo.com/trabajo-de-${computrabajoSlug}`}>{t.rightRail.computrabajo}</SourceLink>
+                      <SourceLink href={`https://www.indeed.com/jobs?q=${primarySearchTerm}${localTermRaw ? `&l=${encodeURIComponent(localTermRaw)}` : ""}`}>{t.rightRail.indeedJobs}</SourceLink>
+                      <SourceLink href={`https://www.linkedin.com/jobs/search/?keywords=${primarySearchTerm}${localTermRaw ? `&location=${encodeURIComponent(localTermRaw)}` : ""}`}>{t.rightRail.linkedinJobs}</SourceLink>
+                    </>
+                  ) : (
+                    <>
+                      <SourceLink href={`https://www.linkedin.com/jobs/search/?keywords=${primarySearchTerm}&f_WT=2`}>{t.rightRail.linkedinRemote}</SourceLink>
+                      <SourceLink href="https://www.getonbrd.com/jobs">{t.rightRail.getOnBoard}</SourceLink>
+                      <SourceLink href={`https://weworkremotely.com/remote-jobs/search?term=${primarySearchTerm}`}>{t.rightRail.weWorkRemotely}</SourceLink>
+                    </>
+                  )}
                 </div>
 
                 <div className="last-check">
@@ -887,7 +926,7 @@ function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={15} /></a>;
 }
 
-function Empty({ hasJobs, demo, categories, t }: { hasJobs: boolean; demo: boolean; categories: Category[]; t: Messages }) {
+function Empty({ hasJobs, demo, categories, t, onClearFilters }: { hasJobs: boolean; demo: boolean; categories: Category[]; t: Messages; onClearFilters: () => void }) {
   return (
     <div className="empty">
       <div className="empty-art">
@@ -906,6 +945,11 @@ function Empty({ hasJobs, demo, categories, t }: { hasJobs: boolean; demo: boole
           ? t.offers.emptyGuestBody
           : t.offers.emptyUserBody}
       </p>
+      {hasJobs && (
+        <button type="button" className="button secondary" style={{ marginTop: 16 }} onClick={onClearFilters}>
+          {t.offers.clearFilters}
+        </button>
+      )}
       <div className="empty-areas">{categories.map(c => <span key={c}>{t.categories[c]}</span>)}</div>
     </div>
   );

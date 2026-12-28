@@ -183,6 +183,7 @@ export interface Messages {
     emptyHasJobsTitle: string;
     emptyNoJobsTitle: string;
     emptyHasJobsBody: string;
+    clearFilters: string;
     emptyGuestBody: string;
     emptyUserBody: string;
   };
@@ -212,6 +213,9 @@ export interface Messages {
     exploreTitle: string;
     exploreBody: string;
     linkedinRemote: string;
+    linkedinJobs: string;
+    indeedJobs: string;
+    computrabajo: string;
     getOnBoard: string;
     weWorkRemotely: string;
     googleJobs: string;
@@ -520,7 +524,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Quick search by role or skills",
       title: "Pick a role or stack and search without signing up",
-      subtitle: "Live search across Jobicy, Remotive, and Arbeitnow, or add any local job manually",
+      subtitle: "Live search across Himalayas, Jobicy, Remotive, and Arbeitnow, or add any local job manually",
       skillsAria: "Primary roles or skills",
       skillsPlaceholder: "e.g. TypeScript, React, Manicurist, Street Sweeper, Customer Service...",
       seniorityAria: "Seniority",
@@ -549,6 +553,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       emptyHasJobsTitle: "Try different filters.",
       emptyNoJobsTitle: "Opportunities show up here.",
       emptyHasJobsBody: "No jobs match your current filters.",
+      clearFilters: "Clear filters",
       emptyGuestBody: "Choose a preset or enter your roles/skills above to search live listings, or click “Add job” to log any local or online job.",
       emptyUserBody: "Set up your profile in Profile & CV, run a search, or click “Add job” to add any occupation."
     },
@@ -578,6 +583,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       exploreTitle: "You can also explore",
       exploreBody: "Opens each site using your primary stack. If a posting catches your eye, add it with its link.",
       linkedinRemote: "LinkedIn (remote)",
+      linkedinJobs: "LinkedIn Jobs",
+      indeedJobs: "Indeed",
+      computrabajo: "Computrabajo (LATAM / Local)",
       getOnBoard: "Get on Board (LATAM)",
       weWorkRemotely: "We Work Remotely",
       googleJobs: "Google Jobs",
@@ -884,7 +892,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Búsqueda rápida por rubro o habilidades",
       title: "Elegí tu rubro o stack y buscá sin registrarte",
-      subtitle: "Consulta en vivo en Jobicy, Remotive y Arbeitnow, o agregá cualquier trabajo local",
+      subtitle: "Consulta en vivo en Himalayas, Jobicy, Remotive y Arbeitnow, o agregá cualquier trabajo local",
       skillsAria: "Oficios o habilidades principales",
       skillsPlaceholder: "Ej. Atención al público, Manicurista, Barrendero, TypeScript, React...",
       seniorityAria: "Experiencia",
@@ -913,6 +921,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       emptyHasJobsTitle: "Probá con otros filtros.",
       emptyNoJobsTitle: "Las oportunidades aparecen acá.",
       emptyHasJobsBody: "No hay ofertas que coincidan con esta selección.",
+      clearFilters: "Limpiar filtros",
       emptyGuestBody: "Elegí una plantilla o escribí tus rubros arriba para buscar en vivo, o apretá «Agregar trabajo» para cargar cualquier puesto local u online.",
       emptyUserBody: "Ajustá tu perfil en Perfil y CV, ejecutá una búsqueda o apretá «Agregar trabajo» para cargar cualquier oficio o puesto."
     },
@@ -942,6 +951,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       exploreTitle: "También podés explorar",
       exploreBody: "Se abren en cada sitio usando tu stack principal. Si te interesa un aviso, agregalo con su enlace.",
       linkedinRemote: "LinkedIn (remoto)",
+      linkedinJobs: "LinkedIn Empleos",
+      indeedJobs: "Indeed",
+      computrabajo: "Computrabajo (Local / LATAM)",
       getOnBoard: "Get on Board (LATAM)",
       weWorkRemotely: "We Work Remotely",
       googleJobs: "Google Jobs",

@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { canonicalUrl, plain } from "../rules";
+import { canonicalUrl, englishQueryTerms, isItOnlyProfile, plain } from "../rules";
 import { rateLimit } from "../store";
 import type { SearchProfile } from "../types";
 import { emptyResult, today, type SourceResult } from "./common";
@@ -32,13 +32,35 @@ function formatSalary(j: z.infer<typeof jobSchema>): string {
 }
 
 export function jobicyQueries(profile: SearchProfile): { label: string; params: Record<string, string> }[] {
-  const tags = profile.primarySkills.map(s => s.trim().toLowerCase()).filter(Boolean).slice(0, 3);
+  const tags = englishQueryTerms(profile.primarySkills)
+    .map(s => s.trim().toLowerCase())
+    .filter(s => s && !/\s/.test(s))
+    .slice(0, 2);
   const queries: { label: string; params: Record<string, string> }[] = tags.map(tag => ({
     label: tag,
     params: { count: "50", tag }
   }));
-  queries.push({ label: "dev", params: { count: "50", industry: "dev" } });
-  return queries;
+  const industries = new Set<string>();
+  if (isItOnlyProfile(profile)) {
+    industries.add("dev");
+  } else {
+    if (profile.categories.includes("atencion")) {
+      industries.add("supporting");
+      industries.add("seller");
+    }
+    if (profile.categories.includes("administracion")) {
+      industries.add("hr");
+      industries.add("business");
+    }
+    if (profile.categories.some(c => ["backend", "frontend", "fullstack", "datos", "devops", "mobile", "ia"].includes(c))) {
+      industries.add("dev");
+    }
+    if (!industries.size) industries.add("business");
+  }
+  for (const industry of [...industries].slice(0, 2)) {
+    queries.push({ label: industry, params: { count: "50", industry } });
+  }
+  return queries.slice(0, 4);
 }
 
 export async function fetchJobicy(deadline: number, profile: SearchProfile): Promise<SourceResult> {

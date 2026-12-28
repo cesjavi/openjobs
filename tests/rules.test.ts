@@ -137,5 +137,26 @@ describe("IT configurable rules", () => {
     );
     expect(customManual.category).toBe("otros");
     expect(customManual.area).toBe("Local");
+
+    // Bilingual synonym matching: Spanish beauty preset matches live English beauty jobs from Himalayas
+    const beautyProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      primarySkills: ["Manicurista", "Manicura", "Peluquería", "Estética"],
+      categories: ["belleza", "atencion"],
+      remote: true
+    };
+    const sallyJob = classify(
+      makeJob({
+        source: "Himalayas",
+        title: "Licensed Colorist - Sally Beauty",
+        company: "Sally Beauty",
+        location: "Remote · Worldwide",
+        description: "Valid cosmetology license required. Beauty salon consultations and customer service.",
+        salary: ""
+      }),
+      beautyProfile
+    );
+    expect(sallyJob).not.toBeNull();
+    expect(sallyJob!.category).toBe("belleza");
   });
 });

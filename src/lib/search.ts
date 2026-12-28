@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { q } from "./db";
 import { fetchJooble } from "./sources/jooble";
 import { fetchGoogleJobs } from "./sources/google-jobs";
+import { fetchHimalayas } from "./sources/himalayas";
 import { fetchJobicy } from "./sources/jobicy";
 import { fetchRemotive } from "./sources/remotive";
 import { fetchArbeitnow } from "./sources/arbeitnow";
@@ -37,6 +38,7 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
     const tasks: Promise<SourceResult>[] = [];
     if (sources.includes("google")) tasks.push(fetchGoogleJobs(deadline - 45000, settings));
     if (sources.includes("jooble")) tasks.push(fetchJooble(deadline - 45000, settings));
+    if (sources.includes("himalayas")) tasks.push(fetchHimalayas(deadline - 45000, settings));
     if (sources.includes("jobicy")) tasks.push(fetchJobicy(deadline - 45000, settings));
     if (sources.includes("remotive")) tasks.push(fetchRemotive(deadline - 45000, settings));
     if (sources.includes("arbeitnow")) tasks.push(fetchArbeitnow(deadline - 45000));
@@ -116,16 +118,22 @@ export async function runPublicSearch(profile: SearchProfile) {
   }
   // Generous deadline (55s) so public sources can respond reliably.
   const deadline = Date.now() + 55000;
-  const active: ("jobicy" | "remotive" | "arbeitnow")[] = [];
+  const active: ("himalayas" | "jobicy" | "remotive" | "arbeitnow" | "jooble" | "google")[] = [];
+  if (process.env.HIMALAYAS_ENABLED !== "false") active.push("himalayas");
   if (process.env.JOBICY_ENABLED !== "false" && profile.remote) active.push("jobicy");
   if (process.env.REMOTIVE_ENABLED !== "false" && profile.remote) active.push("remotive");
   if (process.env.ARBEITNOW_ENABLED !== "false" && (profile.europe || profile.remote)) active.push("arbeitnow");
+  if (process.env.JOOBLE_API_KEY) active.push("jooble");
+  if (process.env.SERPAPI_API_KEY) active.push("google");
 
   const source = emptyResult();
   const tasks: Promise<SourceResult>[] = [];
+  if (active.includes("himalayas")) tasks.push(fetchHimalayas(deadline, profile));
   if (active.includes("jobicy")) tasks.push(fetchJobicy(deadline, profile));
   if (active.includes("remotive")) tasks.push(fetchRemotive(deadline, profile));
   if (active.includes("arbeitnow")) tasks.push(fetchArbeitnow(deadline, 2));
+  if (active.includes("jooble")) tasks.push(fetchJooble(deadline, profile));
+  if (active.includes("google")) tasks.push(fetchGoogleJobs(deadline, profile));
   for (const r of await Promise.all(tasks)) merge(source, r);
 
   const seen = new Set<string>();
