@@ -148,6 +148,7 @@ export interface Messages {
     subHistory: string;
     subDefault: string;
     searchNow: string;
+    addJobBtn: string;
     greetingFallback: string;
   };
   quickSearch: {
@@ -243,6 +244,7 @@ export interface Messages {
     discarded: string;
     applicationConfirmed: string;
     importDone: string;
+    guestImportDone: string;
     retryConfirmed: string;
     profileSaved: string;
     cvSaved: string;
@@ -370,6 +372,7 @@ export interface Messages {
     titlePreview: string;
     companyFallback: string;
     viewPosting: (source: string) => string;
+    manualEntryBadge: string;
     guestNote: string;
     goToPosting: (source: string) => string;
     createOrSignIn: string;
@@ -411,8 +414,10 @@ export interface Messages {
   importModal: {
     title: string;
     helpBase: string;
-    helpSkills: (skills: string) => string;
+    categoryLabel: string;
+    categoryAuto: string;
     urlLabel: string;
+    urlPlaceholder: string;
     titleLabel: string;
     titlePlaceholder: string;
     companyLabel: string;
@@ -420,14 +425,16 @@ export interface Messages {
     locationPlaceholder: string;
     salaryLabel: string;
     descriptionLabel: string;
+    descriptionPlaceholder: string;
     consentText: string;
     submitBtn: string;
+    invalidUrl: string;
   };
 }
 
 export const MESSAGES: Record<Locale, Messages> = {
   en: {
-    docTitle: "OpenJobs · IT Job Search",
+    docTitle: "OpenJobs · Job Search",
     languageLabel: "Language",
     loading: "Preparing your opportunities…",
     genericError: "Could not complete the operation.",
@@ -438,7 +445,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       datos: "Data / BI / SQL",
       devops: "DevOps / Cloud",
       mobile: "Mobile",
-      ia: "AI / ML / LLM"
+      ia: "AI / ML / LLM",
+      atencion: "Customer Service & Sales",
+      oficios: "Trades & Maintenance",
+      belleza: "Beauty & Personal Care",
+      logistica: "Logistics & Delivery",
+      administracion: "Admin, Health & Education",
+      otros: "Other Jobs"
     },
     seniorities: {
       any: "Any level",
@@ -467,7 +480,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     regionsNone: "No regions",
     nav: {
       ariaLabel: "Main navigation",
-      workspace: "YOUR IT WORKSPACE",
+      workspace: "YOUR WORKSPACE",
       ofertas: "Opportunities",
       guardadas: "Saved",
       historial: "Applications",
@@ -477,7 +490,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       careTitle: "Per-user encrypted data.",
       careBody: "Your profile, email, CVs, and drafts are stored encrypted (AES-256-GCM); nobody can read them in plaintext and nothing is sent without your approval.",
       guestMode: "Guest mode",
-      defaultHeadline: "IT Profile",
+      defaultHeadline: "Job Profile",
       signInOrUp: "Sign in or create account",
       logout: "Sign out"
     },
@@ -491,24 +504,25 @@ export const MESSAGES: Record<Locale, Messages> = {
       cta: "Sign in / Create account"
     },
     pageHead: {
-      defaultEyebrow: "CONFIGURABLE IT PROFILE",
-      titleProfile: "IT profile, stack & CV.",
+      defaultEyebrow: "CONFIGURABLE JOB PROFILE",
+      titleProfile: "Job profile, skills & CV.",
       titleHistory: "Applications & searches.",
       titleSaved: "Jobs you saved.",
-      titleGuest: "Find your next IT project.",
-      titleUser: name => `Your next project, ${name}.`,
-      subProfile: "Configure your technologies, seniority, regions, and CV.",
+      titleGuest: "Find your next job.",
+      titleUser: name => `Your next job, ${name}.`,
+      subProfile: "Configure your roles, skills, seniority, regions, and CV.",
       subHistory: "Review your sent applications and search run status.",
-      subDefault: "Automatically ranked by your stack, seniority, and regions.",
+      subDefault: "Automatically ranked by your roles, skills, seniority, and regions.",
       searchNow: "Search now",
+      addJobBtn: "Add job",
       greetingFallback: "there"
     },
     quickSearch: {
-      ariaLabel: "Quick search by stack",
-      title: "Pick your stack and search without signing up",
-      subtitle: "Live search across Jobicy, Remotive, and Arbeitnow",
-      skillsAria: "Primary technologies",
-      skillsPlaceholder: "e.g. TypeScript, React, Node.js (or Python, .NET, Java...)",
+      ariaLabel: "Quick search by role or skills",
+      title: "Pick a role or stack and search without signing up",
+      subtitle: "Live search across Jobicy, Remotive, and Arbeitnow, or add any local job manually",
+      skillsAria: "Primary roles or skills",
+      skillsPlaceholder: "e.g. TypeScript, React, Manicurist, Street Sweeper, Customer Service...",
       seniorityAria: "Seniority",
       submit: "Search jobs"
     },
@@ -530,13 +544,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       regionAria: "Filter by region",
       allRegions: "All regions",
       hardCurrencyOnly: "Only jobs mentioning USD or EUR pay",
-      addOffer: "Found a job on LinkedIn or another site? Add it with its link",
-      emptyEyebrow: "PERSONALIZED IT PROFILE",
+      addOffer: "Want to add a job (street sweeper, manicurist, customer service, LinkedIn, etc.)? Add it here",
+      emptyEyebrow: "PERSONALIZED JOB PROFILE",
       emptyHasJobsTitle: "Try different filters.",
       emptyNoJobsTitle: "Opportunities show up here.",
       emptyHasJobsBody: "No jobs match your current filters.",
-      emptyGuestBody: "Choose a preset or enter your technologies above and click “Search jobs” to see live listings instantly.",
-      emptyUserBody: "Set up your stack in Profile & CV, upload your resume, and run your first search."
+      emptyGuestBody: "Choose a preset or enter your roles/skills above to search live listings, or click “Add job” to log any local or online job.",
+      emptyUserBody: "Set up your profile in Profile & CV, run a search, or click “Add job” to add any occupation."
     },
     jobCard: {
       discardAria: "Discard job",
@@ -595,9 +609,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       saved: "Job saved.",
       discarded: "Job discarded.",
       applicationConfirmed: "Application confirmed by the mail provider. You can view it under Applications.",
-      importDone: "Listing processed. If it already existed, a single copy was kept.",
+      importDone: "Job saved. If it already existed, a single copy was kept.",
+      guestImportDone: "Job added to your board for this session.",
       retryConfirmed: "Delivery confirmed.",
-      profileSaved: "IT profile saved.",
+      profileSaved: "Profile saved.",
       cvSaved: "CV saved privately."
     },
     auth: {
@@ -631,25 +646,25 @@ export const MESSAGES: Record<Locale, Messages> = {
       authError: "Could not complete sign in."
     },
     profile: {
-      title: "Your IT profile & stack",
-      subtitle: "We use these rules to filter and score opportunities.",
-      presetsTitle: "Quick stack presets:",
+      title: "Your job profile & skills",
+      subtitle: "We use these rules to filter and score opportunities across IT, trades, services, and more.",
+      presetsTitle: "Quick role & stack presets:",
       nameLabel: "Name",
       headlineLabel: "Role / Headline",
-      headlinePlaceholder: "e.g. Senior Backend Engineer",
+      headlinePlaceholder: "e.g. Customer Service Rep, Manicurist, Street Sweeper, Backend Engineer",
       emailLabel: "Your email (for replies and alerts)",
       emailPlaceholder: "you@email.com",
       phoneLabel: "Phone (optional)",
       bioLabel: "Short summary (non-AI template)",
-      bioPlaceholder: "e.g. 6 years building APIs and web apps in TypeScript, Node.js, and PostgreSQL.",
-      primarySkillsLabel: "Primary technologies (comma-separated)",
-      primarySkillsPlaceholder: "e.g. TypeScript, Node.js, React",
-      bonusSkillsLabel: "Bonus technologies (add score)",
-      bonusSkillsPlaceholder: "e.g. PostgreSQL, AWS, Docker, Fintech",
+      bioPlaceholder: "e.g. 5 years of experience in customer service, beauty care, maintenance, or software.",
+      primarySkillsLabel: "Primary roles / skills (comma-separated)",
+      primarySkillsPlaceholder: "e.g. Customer Service, Manicurist, Street Sweeper, TypeScript",
+      bonusSkillsLabel: "Bonus skills (add score)",
+      bonusSkillsPlaceholder: "e.g. Cash handling, Gel nails, Driving license, AWS",
       excludeLabel: "Keywords to exclude in titles",
-      excludePlaceholder: "e.g. QA, Tester, WordPress",
-      seniorityLabel: "Target seniority",
-      categoriesTitle: "Active IT categories:",
+      excludePlaceholder: "e.g. Unpaid, Intern, WordPress",
+      seniorityLabel: "Target experience level",
+      categoriesTitle: "Active job categories:",
       regionsTitle: "Work mode & regions:",
       remoteCheck: "Include 100% remote roles (always prioritized)",
       europeCheck: "Include Europe (on-site / hybrid)",
@@ -723,6 +738,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       titlePreview: "Review before approving",
       companyFallback: "Company not listed",
       viewPosting: source => `View listing on ${source}`,
+      manualEntryBadge: "Manual entry",
       guestNote: "You can apply directly on the original site using the link above. If you create an account, you can also store encrypted CVs, generate AI cover letters, and send applications from here.",
       goToPosting: source => `Go to listing on ${source}`,
       createOrSignIn: "Create account / Sign in",
@@ -762,23 +778,27 @@ export const MESSAGES: Record<Locale, Messages> = {
       aiError: "Could not generate AI draft."
     },
     importModal: {
-      title: "Add a real job posting",
-      helpBase: "Paste the real URL and job description. We do not scrape or visit the external page.",
-      helpSkills: skills => ` It must match your stack (${skills}) and active regions.`,
-      urlLabel: "Job posting URL",
+      title: "Add a job listing",
+      helpBase: "Add any type of job — trades (street sweeper, cleaning, maintenance), beauty (manicurist, barber), customer service, logistics, admin, or IT. Paste the URL if online, or leave it blank for local/in-person postings.",
+      categoryLabel: "Job category",
+      categoryAuto: "Auto-detect from title & description",
+      urlLabel: "Job posting URL (optional for local / in-person jobs)",
+      urlPlaceholder: "https://… (optional)",
       titleLabel: "Job title",
-      titlePlaceholder: "e.g. Senior Software Engineer",
-      companyLabel: "Company (if listed)",
+      titlePlaceholder: "e.g. Street Sweeper, Manicurist, Customer Service, Software Engineer",
+      companyLabel: "Company / Employer (optional)",
       locationLabel: "Location",
-      locationPlaceholder: "e.g. Remote / Madrid, Spain / Buenos Aires, Argentina",
+      locationPlaceholder: "e.g. Buenos Aires, Argentina / Madrid, Spain / Remote",
       salaryLabel: "Listed salary (optional)",
       descriptionLabel: "Description",
-      consentText: "I have permission to store this content and I copied the original job posting link.",
-      submitBtn: "Save job"
+      descriptionPlaceholder: "Hours, requirements, tasks, shift, contact info...",
+      consentText: "I confirm this is a real job posting and I have permission to save these notes.",
+      submitBtn: "Save job",
+      invalidUrl: "If provided, the URL must be a valid public HTTPS link."
     }
   },
   es: {
-    docTitle: "OpenJobs · Búsqueda laboral IT",
+    docTitle: "OpenJobs · Búsqueda laboral",
     languageLabel: "Idioma",
     loading: "Preparando tus oportunidades…",
     genericError: "No se pudo completar la operación.",
@@ -789,7 +809,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       datos: "Datos / BI / SQL",
       devops: "DevOps / Cloud",
       mobile: "Mobile",
-      ia: "IA / ML / LLM"
+      ia: "IA / ML / LLM",
+      atencion: "Atención al público y Ventas",
+      oficios: "Oficios y Mantenimiento",
+      belleza: "Estética y Cuidado Personal",
+      logistica: "Logística y Reparto",
+      administracion: "Administración, Salud y Educación",
+      otros: "Otros rubros"
     },
     seniorities: {
       any: "Cualquier nivel",
@@ -818,7 +844,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     regionsNone: "Sin regiones",
     nav: {
       ariaLabel: "Principal",
-      workspace: "TU ESPACIO IT",
+      workspace: "TU ESPACIO",
       ofertas: "Oportunidades",
       guardadas: "Guardadas",
       historial: "Postulaciones",
@@ -828,7 +854,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       careTitle: "Datos cifrados por usuario.",
       careBody: "Tu perfil, email, CVs y borradores se guardan cifrados (AES-256-GCM); nadie puede verlos en texto plano y nada se envía sin tu aprobación.",
       guestMode: "Modo sin registro",
-      defaultHeadline: "Perfil IT",
+      defaultHeadline: "Perfil laboral",
       signInOrUp: "Ingresar o crear cuenta",
       logout: "Cerrar sesión"
     },
@@ -842,25 +868,26 @@ export const MESSAGES: Record<Locale, Messages> = {
       cta: "Ingresar / Crear cuenta"
     },
     pageHead: {
-      defaultEyebrow: "PERFIL IT CONFIGURABLE",
-      titleProfile: "Perfil IT, stack y CV.",
+      defaultEyebrow: "PERFIL LABORAL CONFIGURABLE",
+      titleProfile: "Perfil, rubros y CV.",
       titleHistory: "Postulaciones y búsquedas.",
       titleSaved: "Las que te interesaron.",
-      titleGuest: "Buscá tu próximo proyecto IT.",
-      titleUser: name => `Tu próximo proyecto, ${name}.`,
-      subProfile: "Configurá tus tecnologías, seniority, regiones y CV.",
+      titleGuest: "Buscá tu próximo trabajo.",
+      titleUser: name => `Tu próximo trabajo, ${name}.`,
+      subProfile: "Configurá tus oficios, habilidades, experiencia, regiones y CV.",
       subHistory: "Revisá tus envíos y el estado de las búsquedas.",
-      subDefault: "Ordenadas automáticamente según tu stack, seniority y regiones.",
+      subDefault: "Ordenadas automáticamente según tu perfil, rubros y regiones.",
       searchNow: "Buscar ahora",
+      addJobBtn: "Agregar trabajo",
       greetingFallback: "Hola"
     },
     quickSearch: {
-      ariaLabel: "Búsqueda rápida por stack",
-      title: "Elegí tu stack y buscá sin registrarte",
-      subtitle: "Consulta en vivo en Jobicy, Remotive y Arbeitnow",
-      skillsAria: "Tecnologías principales",
-      skillsPlaceholder: "Ej. TypeScript, React, Node.js (o Python, .NET, Java...)",
-      seniorityAria: "Seniority",
+      ariaLabel: "Búsqueda rápida por rubro o habilidades",
+      title: "Elegí tu rubro o stack y buscá sin registrarte",
+      subtitle: "Consulta en vivo en Jobicy, Remotive y Arbeitnow, o agregá cualquier trabajo local",
+      skillsAria: "Oficios o habilidades principales",
+      skillsPlaceholder: "Ej. Atención al público, Manicurista, Barrendero, TypeScript, React...",
+      seniorityAria: "Experiencia",
       submit: "Buscar trabajos"
     },
     stats: {
@@ -881,13 +908,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       regionAria: "Filtrar por región",
       allRegions: "Todas las regiones",
       hardCurrencyOnly: "Sólo ofertas que indican pago en USD o EUR",
-      addOffer: "¿Encontraste una oferta en LinkedIn u otro sitio? Agregala con su enlace",
-      emptyEyebrow: "PERFIL IT PERSONALIZADO",
+      addOffer: "¿Querés cargar otro trabajo (barrendero, manicurista, atención al público, LinkedIn, etc.)? Agregalo acá",
+      emptyEyebrow: "PERFIL LABORAL PERSONALIZADO",
       emptyHasJobsTitle: "Probá con otros filtros.",
       emptyNoJobsTitle: "Las oportunidades aparecen acá.",
       emptyHasJobsBody: "No hay ofertas que coincidan con esta selección.",
-      emptyGuestBody: "Elegí una plantilla o escribí tus tecnologías arriba y apretá «Buscar trabajos» para ver ofertas reales al instante.",
-      emptyUserBody: "Ajustá tu stack en Perfil y CV, cargá tu currículum y ejecutá la primera búsqueda."
+      emptyGuestBody: "Elegí una plantilla o escribí tus rubros arriba para buscar en vivo, o apretá «Agregar trabajo» para cargar cualquier puesto local u online.",
+      emptyUserBody: "Ajustá tu perfil en Perfil y CV, ejecutá una búsqueda o apretá «Agregar trabajo» para cargar cualquier oficio o puesto."
     },
     jobCard: {
       discardAria: "Descartar oferta",
@@ -946,9 +973,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       saved: "Oferta guardada.",
       discarded: "Oferta descartada.",
       applicationConfirmed: "Postulación confirmada por el proveedor. Podés verla en Postulaciones.",
-      importDone: "Aviso procesado. Si ya existía, conservamos una sola copia.",
+      importDone: "Trabajo guardado. Si ya existía, conservamos una sola copia.",
+      guestImportDone: "Trabajo agregado al panel en esta sesión.",
       retryConfirmed: "Envío confirmado.",
-      profileSaved: "Perfil IT guardado.",
+      profileSaved: "Perfil guardado.",
       cvSaved: "CV guardado de forma privada."
     },
     auth: {
@@ -982,25 +1010,25 @@ export const MESSAGES: Record<Locale, Messages> = {
       authError: "No se pudo completar el acceso."
     },
     profile: {
-      title: "Tu perfil y stack IT",
-      subtitle: "Usamos estas reglas para filtrar y puntuar ofertas.",
-      presetsTitle: "Plantillas rápidas de stack:",
+      title: "Tu perfil laboral y rubros",
+      subtitle: "Usamos estas reglas para filtrar y puntuar ofertas de IT, oficios, estética, atención al público y más.",
+      presetsTitle: "Plantillas rápidas de rubros y stacks:",
       nameLabel: "Nombre",
-      headlineLabel: "Rol / Titular",
-      headlinePlaceholder: "Ej. Senior Backend Engineer",
+      headlineLabel: "Rol / Oficio / Titular",
+      headlinePlaceholder: "Ej. Atención al público, Manicurista, Barrendero, Backend Engineer",
       emailLabel: "Tu email (para respuestas y alertas)",
       emailPlaceholder: "tu@email.com",
       phoneLabel: "Teléfono (opcional)",
       bioLabel: "Resumen breve (plantilla sin IA)",
-      bioPlaceholder: "Ej. 6 años construyendo APIs y aplicaciones web en TypeScript, Node.js y PostgreSQL.",
-      primarySkillsLabel: "Tecnologías principales (separadas por coma)",
-      primarySkillsPlaceholder: "Ej. TypeScript, Node.js, React",
-      bonusSkillsLabel: "Tecnologías bonus (suman puntaje)",
-      bonusSkillsPlaceholder: "Ej. PostgreSQL, AWS, Docker, Fintech",
+      bioPlaceholder: "Ej. 5 años de experiencia en atención al público, estética, mantenimiento o desarrollo.",
+      primarySkillsLabel: "Oficios o habilidades principales (separadas por coma)",
+      primarySkillsPlaceholder: "Ej. Atención al público, Manicurista, Barrendero, TypeScript",
+      bonusSkillsLabel: "Habilidades extra (suman puntaje)",
+      bonusSkillsPlaceholder: "Ej. Manejo de caja, Uñas esculpidas, Registro de conducir, AWS",
       excludeLabel: "Palabras a excluir en títulos",
-      excludePlaceholder: "Ej. QA, Tester, WordPress",
-      seniorityLabel: "Seniority buscado",
-      categoriesTitle: "Categorías IT activas:",
+      excludePlaceholder: "Ej. Ad honorem, Pasantía, WordPress",
+      seniorityLabel: "Nivel de experiencia buscado",
+      categoriesTitle: "Rubros y categorías activas:",
       regionsTitle: "Modalidad y regiones:",
       remoteCheck: "Incluir puestos 100% remotos (siempre con prioridad)",
       europeCheck: "Incluir Europa (presencial / híbrido)",
@@ -1074,6 +1102,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       titlePreview: "Revisá antes de aprobar",
       companyFallback: "Empresa sin informar",
       viewPosting: source => `Ver aviso en ${source}`,
+      manualEntryBadge: "Carga manual",
       guestNote: "Podés postularte directo en el sitio original usando el enlace de arriba. Si creás una cuenta, también podés guardar tus CVs cifrados, redactar cartas con IA y enviar postulaciones desde acá.",
       goToPosting: source => `Ir al aviso en ${source}`,
       createOrSignIn: "Crear cuenta / Ingresar",
@@ -1113,19 +1142,23 @@ export const MESSAGES: Record<Locale, Messages> = {
       aiError: "No se pudo generar el borrador."
     },
     importModal: {
-      title: "Agregar una oferta real",
-      helpBase: "Pegá el enlace real y la descripción del aviso. No se visita ni se extrae contenido de la página.",
-      helpSkills: skills => ` Debe coincidir con tu stack (${skills}) y regiones activas.`,
-      urlLabel: "Enlace del aviso",
-      titleLabel: "Puesto",
-      titlePlaceholder: "Ej. Senior Software Engineer",
-      companyLabel: "Empresa (si se informa)",
+      title: "Agregar un trabajo",
+      helpBase: "Cargá cualquier tipo de trabajo: oficios (barrendero, limpieza, mantenimiento), estética (manicurista, peluquería), atención al público, logística, administración o IT. Pegá el enlace si es online o dejalo vacío si es un aviso local.",
+      categoryLabel: "Rubro / Categoría",
+      categoryAuto: "Detectar automáticamente según título y descripción",
+      urlLabel: "Enlace del aviso (opcional para trabajos locales o presenciales)",
+      urlPlaceholder: "https://… (opcional)",
+      titleLabel: "Puesto / Oficio",
+      titlePlaceholder: "Ej. Barrendero, Manicurista, Atención al público, Software Engineer",
+      companyLabel: "Empresa / Comercio / Empleador (opcional)",
       locationLabel: "Ubicación",
-      locationPlaceholder: "Ej. Remote / Madrid, Spain / Buenos Aires, Argentina",
+      locationPlaceholder: "Ej. Buenos Aires, Argentina / Madrid, España / Remoto",
       salaryLabel: "Sueldo publicado (opcional)",
       descriptionLabel: "Descripción",
-      consentText: "Tengo permiso para guardar este contenido y copié el enlace del aviso original.",
-      submitBtn: "Guardar oferta"
+      descriptionPlaceholder: "Horarios, tareas, requisitos, turno, datos de contacto…",
+      consentText: "Confirmo que es un aviso real y tengo permiso para guardar esta información.",
+      submitBtn: "Guardar trabajo",
+      invalidUrl: "Si ingresás un enlace, debe ser una URL HTTPS pública válida."
     }
   }
 };

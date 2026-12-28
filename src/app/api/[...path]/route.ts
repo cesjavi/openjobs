@@ -26,7 +26,7 @@ import {
   rateLimit,
   unlock
 } from "@/lib/store";
-import { classify, hash } from "@/lib/rules";
+import { hash, manualJobUrl } from "@/lib/rules";
 import { approveApplication, saveDraft } from "@/lib/applications";
 import { runPublicSearch, runScheduledSearchAll, runSearchForUser } from "@/lib/search";
 import { retryDelivery } from "@/lib/mail";
@@ -139,14 +139,22 @@ async function route(req: Request, context: Context) {
   if (key === "jobs/import" && method === "POST") {
     const data = await jsonInput(req, importSchema);
     const settings = await getSettings(userId);
-    const candidate = { ...data, source: "Manual import", sourceId: hash(data.url) };
-    if (!classify(candidate, settings)) {
-      throw new HttpError("This listing does not match your IT profile (stack, categories, or active regions). Adjust your profile or check the location.");
-    }
+    const resolvedUrl = data.url || manualJobUrl(data.title, data.company, data.location);
+    const candidate = {
+      url: resolvedUrl,
+      title: data.title,
+      company: data.company,
+      location: data.location,
+      salary: data.salary,
+      description: data.description,
+      categoryHint: data.category,
+      source: "Manual entry",
+      sourceId: hash(resolvedUrl)
+    };
     const token = await lock(`ingest:${userId}`);
     if (!token) throw new HttpError("A search is already in progress. Try again once it finishes.", 409);
     try {
-      return json(await ingest(userId, candidate, settings));
+      return json(await ingest(userId, candidate, settings, true));
     } finally {
       await unlock(`ingest:${userId}`, token);
     }

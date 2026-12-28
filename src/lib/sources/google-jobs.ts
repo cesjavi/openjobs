@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { canonicalUrl, plain } from "../rules";
+import { canonicalUrl, isItOnlyProfile, plain } from "../rules";
 import type { SearchProfile } from "../types";
 import { rateLimit } from "../store";
 import { emptyResult, merge, today, type SourceResult } from "./common";
@@ -46,20 +46,22 @@ function pickUrl(applyOptions: { link: string }[], shareLink?: string): string |
 
 export function googleQueries(profile: SearchProfile) {
   const skills = profile.primarySkills.map(s => s.trim()).filter(Boolean);
-  const main = skills.slice(0, 2).join(" ") || "software";
+  const itOnly = isItOnlyProfile(profile);
+  const main = skills.slice(0, 2).join(" ") || (itOnly ? "software" : "jobs");
+  const suffix = itOnly ? " developer" : "";
   const prefix = profile.seniority === "senior" ? "senior " : profile.seniority === "lead" ? "lead " : "";
   const queries: { q: string; location: string; hl: string; remote?: boolean }[] = [];
   if (profile.remote) {
-    queries.push({ q: `${prefix}${main} developer`, location: profile.localCountry || "United States", hl: "en", remote: true });
+    queries.push({ q: `${prefix}${main}${suffix}`, location: profile.localCountry || "United States", hl: "en", remote: true });
   }
   if (profile.europe) {
-    queries.push({ q: `${prefix}${main} developer`, location: "Europe", hl: "en" });
+    queries.push({ q: `${prefix}${main}${suffix}`, location: "Europe", hl: "en" });
   }
   if (profile.localCountry.trim()) {
-    queries.push({ q: `${prefix}${main} developer`, location: profile.localCountry.trim(), hl: "es" });
+    queries.push({ q: `${prefix}${main}${suffix}`, location: profile.localCountry.trim(), hl: "es" });
   }
   if (!queries.length) {
-    queries.push({ q: `${prefix}${main} developer`, location: "United States", hl: "en", remote: true });
+    queries.push({ q: `${prefix}${main}${suffix}`, location: "United States", hl: "en", remote: true });
   }
   return queries.slice(0, 4);
 }

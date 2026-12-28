@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { q } from "./db";
-import { canonicalUrl, classify, defaultSettings, identityKeys, plain } from "./rules";
+import { canonicalUrl, classify, classifyManual, defaultSettings, identityKeys, isManualUrl, plain } from "./rules";
 import { configuredSources, SOURCE_NAMES } from "./sources/common";
 import { aiConfigured } from "./ai";
 import {
@@ -168,7 +168,7 @@ export async function dashboard(userId: string): Promise<DashboardData> {
   };
 }
 
-export async function ingest(userId: string, raw: CandidateJob, profile: SearchProfile): Promise<{ added: boolean; id?: string }> {
+export async function ingest(userId: string, raw: CandidateJob, profile: SearchProfile, manual = false): Promise<{ added: boolean; id?: string }> {
   const job = {
     ...raw,
     title: plain(raw.title).slice(0, 250),
@@ -176,9 +176,9 @@ export async function ingest(userId: string, raw: CandidateJob, profile: SearchP
     location: plain(raw.location).slice(0, 200),
     description: plain(raw.description).slice(0, 10000),
     salary: plain(raw.salary).slice(0, 150),
-    url: canonicalUrl(raw.url)
+    url: manual && isManualUrl(raw.url) ? raw.url : canonicalUrl(raw.url)
   };
-  const match = classify(job, profile);
+  const match = manual ? classifyManual(job, profile) : classify(job, profile);
   if (!match) return { added: false };
   const keys = identityKeys(job);
   const existing = await q<{ job_id: string }>(

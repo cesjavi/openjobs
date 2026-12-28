@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, DEFAULT_PROFILE, canonicalUrl, identityKeys } from "@/lib/rules";
+import { classify, classifyManual, DEFAULT_PROFILE, canonicalUrl, identityKeys, manualJobUrl } from "@/lib/rules";
 import type { CandidateJob, SearchProfile } from "@/lib/types";
 
 const makeJob = (overrides: Partial<CandidateJob> = {}): CandidateJob => ({
@@ -73,5 +73,69 @@ describe("IT configurable rules", () => {
     expect(canonicalUrl("https://example.com/jobs/1/?utm_source=x&fbclid=y")).toBe("https://example.com/jobs/1");
     const keys = identityKeys(makeJob());
     expect(keys.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("supports general non-IT jobs like barrendero, manicurista, and atención al público", () => {
+    const tradesProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      primarySkills: ["Barrendero", "Limpieza"],
+      bonusSkills: ["Turno mañana"],
+      categories: ["oficios"],
+      remote: false,
+      latam: true,
+      localCountry: "Buenos Aires"
+    };
+    const sweeper = classify(
+      makeJob({
+        title: "Barrendero / Limpieza Urbana",
+        location: "Buenos Aires, Argentina",
+        description: "Se busca barrendero para turno mañana en vía pública.",
+        salary: ""
+      }),
+      tradesProfile
+    );
+    expect(sweeper).not.toBeNull();
+    expect(sweeper!.category).toBe("oficios");
+
+    const beautyManual = classifyManual(
+      makeJob({
+        url: manualJobUrl("Manicurista", "Studio Nails", "Córdoba, Argentina"),
+        title: "Manicurista con experiencia en semipermanente",
+        company: "Studio Nails",
+        location: "Córdoba, Argentina",
+        description: "Atención en salón de estética, uñas esculpidas y pedicura.",
+        salary: ""
+      }),
+      DEFAULT_PROFILE
+    );
+    expect(beautyManual.category).toBe("belleza");
+    expect(beautyManual.area).toBe("Latinoamérica");
+
+    const csManual = classifyManual(
+      makeJob({
+        url: manualJobUrl("Atención al público", "Panadería Central", "Mendoza"),
+        title: "Atención al público y caja",
+        company: "Panadería Central",
+        location: "Mendoza",
+        description: "Atención al cliente en mostrador y manejo de caja.",
+        salary: ""
+      }),
+      DEFAULT_PROFILE
+    );
+    expect(csManual.category).toBe("atencion");
+
+    const customManual = classifyManual(
+      makeJob({
+        url: manualJobUrl("Paseador de perros", "", "Rosario"),
+        title: "Paseador de perros",
+        company: "",
+        location: "Barrio Norte",
+        description: "Paseo diario de mascotas en zona céntrica.",
+        salary: ""
+      }),
+      DEFAULT_PROFILE
+    );
+    expect(customManual.category).toBe("otros");
+    expect(customManual.area).toBe("Local");
   });
 });

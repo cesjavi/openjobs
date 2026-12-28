@@ -1,4 +1,6 @@
-export const CATEGORIES = ["backend", "frontend", "fullstack", "datos", "devops", "mobile", "ia"] as const;
+export const IT_CATEGORIES = ["backend", "frontend", "fullstack", "datos", "devops", "mobile", "ia"] as const;
+export const GENERAL_CATEGORIES = ["atencion", "oficios", "belleza", "logistica", "administracion", "otros"] as const;
+export const CATEGORIES = [...IT_CATEGORIES, ...GENERAL_CATEGORIES] as const;
 export type Category = typeof CATEGORIES[number];
 export const CATEGORY_NAMES: Record<Category, string> = {
   backend: "Backend",
@@ -7,7 +9,13 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   datos: "Data / BI / SQL",
   devops: "DevOps / Cloud",
   mobile: "Mobile",
-  ia: "AI / ML / LLM"
+  ia: "AI / ML / LLM",
+  atencion: "Customer Service & Sales",
+  oficios: "Trades & Maintenance",
+  belleza: "Beauty & Personal Care",
+  logistica: "Logistics & Delivery",
+  administracion: "Admin, Health & Education",
+  otros: "Other Jobs"
 };
 
 export const SENIORITIES = ["any", "junior", "mid", "senior", "lead"] as const;
@@ -65,6 +73,7 @@ export interface CandidateJob {
   description: string;
   salary: string;
   publishedAt?: string | null;
+  categoryHint?: Category;
 }
 
 export interface SearchProfile {

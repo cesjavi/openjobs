@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   location text NOT NULL,
   description text NOT NULL,
   salary text NOT NULL DEFAULT '',
-  category text NOT NULL CHECK (category IN ('backend','frontend','fullstack','datos','devops','mobile','ia')),
+  category text NOT NULL CONSTRAINT jobs_category_check CHECK (category IN ('backend','frontend','fullstack','datos','devops','mobile','ia','atencion','oficios','belleza','logistica','administracion','otros')),
   pay text NOT NULL CHECK (pay IN ('usd_eur','otra','sin_informar')),
   score integer NOT NULL,
   area text NOT NULL CHECK (area IN ('Remoto','Europa','Latinoamérica','EE.UU. / Canadá','Local')),
@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   UNIQUE (user_id, url)
 );
 CREATE INDEX IF NOT EXISTS jobs_user_order ON jobs(user_id, status, score DESC, first_seen DESC);
+ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_category_check;
+ALTER TABLE jobs ADD CONSTRAINT jobs_category_check CHECK (category IN ('backend','frontend','fullstack','datos','devops','mobile','ia','atencion','oficios','belleza','logistica','administracion','otros'));
 
 CREATE TABLE IF NOT EXISTS job_keys (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

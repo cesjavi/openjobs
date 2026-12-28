@@ -46,7 +46,7 @@ export function docxText(bytes: Buffer): string {
   throw new Error("The DOCX file contains no text content.");
 }
 
-const buildSystemPrompt = (lang: "en" | "es") => `You help a tech professional write a short, honest application email for one specific job posting, and assess how well they fit it.
+const buildSystemPrompt = (lang: "en" | "es") => `You help a job candidate write a short, honest application email for one specific job posting, and assess how well they fit it.
 
 Rules:
 - Use only facts stated in the attached CV. Never invent skills, years of experience, employers, certifications, degrees, languages, availability, work permits or salary expectations.

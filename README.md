@@ -1,9 +1,9 @@
 # OpenJobs
 
-Multi-user IT job search platform built for Vercel and PostgreSQL (Neon), with an English-first UI and a built-in language selector (English / Spanish).
+Multi-user job search platform for IT, trades, and general services built for Vercel and PostgreSQL (Neon), with an English-first UI and a built-in language selector (English / Spanish).
 
 - **Independent accounts & per-user encryption:** Email and password authentication (`scrypt`). Each user has isolated jobs, IT profile, encrypted CVs (AES-256-GCM with per-user HKDF keys), drafts, deliveries, and search history.
-- **Configurable IT profile:** Define your primary stack, bonus skills, excluded keywords, categories (`Backend`, `Frontend`, `Full Stack`, `Data / BI / SQL`, `DevOps / Cloud`, `Mobile`, `AI / ML / LLM`), target seniority, and regions (`Remote`, `Europe`, `Latin America`, `US / Canada`, and local country/city), with quick stack presets.
+- **Configurable job profile:** Define your primary skills/roles, bonus skills, excluded keywords, categories (IT: `Backend`, `Frontend`, `Full Stack`, `Data / BI / SQL`, `DevOps / Cloud`, `Mobile`, `AI / ML / LLM`; plus general roles: `Customer Service & Sales`, `Trades & Maintenance` like street sweeper or cleaner, `Beauty & Personal Care` like manicurist or stylist, `Logistics & Delivery`, `Admin, Health & Education`, and `Other Jobs`), target seniority, and regions (`Remote`, `Europe`, `Latin America`, `US / Canada`, and local country/city), with quick presets and manual job entry for any local or online listing.
 - **Live dynamic job sources:** Remotive, Jobicy, and Arbeitnow (public, no API key required), plus optional Google Jobs via SerpAPI and Jooble, queried dynamically based on each user's stack.
 - **AI cover letter drafting (Claude):** Generates tailored application emails using only real facts from the uploaded CV (PDF or DOCX), along with a match assessment and missing-requirement gaps.
 - **Explicit per-application approval:** Nothing is sent automatically. Every application requires previewing and individual confirmation, with Resend idempotency keys.

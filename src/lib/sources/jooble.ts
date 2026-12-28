@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { canonicalUrl, plain } from "../rules";
+import { canonicalUrl, isItOnlyProfile, plain } from "../rules";
 import type { SearchProfile } from "../types";
 import { rateLimit } from "../store";
 import { emptyResult, today, type SourceResult } from "./common";
@@ -20,11 +20,13 @@ const jobSchema = z.object({
 
 export function joobleTerms(profile: SearchProfile): string[] {
   const skills = profile.primarySkills.map(s => s.trim()).filter(Boolean).slice(0, 3);
-  if (!skills.length) return ["software developer remote"];
+  const itOnly = isItOnlyProfile(profile);
+  if (!skills.length) return [itOnly ? "software developer remote" : "jobs"];
+  const suffix = itOnly ? " developer" : "";
   const terms: string[] = [];
   if (profile.remote) terms.push(`${skills.slice(0, 2).join(" ")} remote`);
-  if (profile.localCountry) terms.push(`${skills[0]} developer`);
-  if (skills[1]) terms.push(`${skills[1]} developer remote`);
+  if (profile.localCountry || !profile.remote) terms.push(`${skills[0]}${suffix}`);
+  if (skills[1]) terms.push(`${skills[1]}${suffix}${profile.remote ? " remote" : ""}`);
   return [...new Set(terms)].slice(0, 3);
 }
 

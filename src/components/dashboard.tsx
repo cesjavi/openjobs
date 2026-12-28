@@ -40,30 +40,49 @@ const NAV_ITEMS: { id: Tab; icon: typeof Search }[] = [
   { id: "perfil", icon: Settings2 }
 ];
 
-const STACK_PRESETS: { label: string; headline: string; primarySkills: string[]; bonusSkills: string[]; categories: Category[] }[] = [
-  { label: "React / Node / TS", headline: "Full Stack TypeScript Engineer", primarySkills: ["TypeScript", "React", "Node.js"], bonusSkills: ["Next.js", "PostgreSQL", "AWS"], categories: ["fullstack", "frontend", "backend"] },
-  { label: ".NET / C# / SQL", headline: "Senior .NET Backend Engineer", primarySkills: [".NET", "C#", "SQL Server"], bonusSkills: ["Azure", "Fintech", "LLM"], categories: ["backend", "fullstack", "datos", "ia"] },
-  { label: "Python / AI / Data", headline: "Python & AI Engineer", primarySkills: ["Python", "LLM", "FastAPI"], bonusSkills: ["PyTorch", "RAG", "Docker", "PostgreSQL"], categories: ["ia", "backend", "datos"] },
-  { label: "Java / Spring", headline: "Senior Java Backend Engineer", primarySkills: ["Java", "Spring", "Spring Boot"], bonusSkills: ["Kafka", "Kubernetes", "PostgreSQL"], categories: ["backend", "fullstack"] },
-  { label: "DevOps / Cloud", headline: "DevOps / SRE Engineer", primarySkills: ["Kubernetes", "Terraform", "AWS"], bonusSkills: ["Docker", "CI/CD", "Linux", "Go"], categories: ["devops", "backend"] },
-  { label: "Mobile", headline: "Mobile Engineer", primarySkills: ["React Native", "Swift", "Kotlin"], bonusSkills: ["TypeScript", "Flutter", "GraphQL"], categories: ["mobile", "frontend"] }
+const JOB_PRESETS: { label: Record<Locale, string>; headline: string; primarySkills: string[]; bonusSkills: string[]; categories: Category[] }[] = [
+  { label: { en: "Customer Service / Sales", es: "Atención al público / Ventas" }, headline: "Customer Service & Sales Representative", primarySkills: ["Atención al público", "Customer Service", "Ventas", "Caja", "Recepción"], bonusSkills: ["POS", "POS / Caja", "English", "Hospitality"], categories: ["atencion", "administracion"] },
+  { label: { en: "Beauty / Manicurist", es: "Estética / Manicurista" }, headline: "Manicurist & Beauty Specialist", primarySkills: ["Manicurista", "Manicura", "Nail Technician", "Peluquería", "Estética"], bonusSkills: ["Semipermanente", "Uñas esculpidas", "Pedicura", "Spa"], categories: ["belleza", "atencion"] },
+  { label: { en: "Trades / Sweeper / Cleaning", es: "Oficios / Barrendero / Limpieza" }, headline: "Maintenance, Cleaning & Street Sweeper", primarySkills: ["Barrendero", "Limpieza", "Mantenimiento", "Cleaner", "Electricista"], bonusSkills: ["Maestranza", "Jardinería", "Plomería", "Seguridad"], categories: ["oficios", "logistica"] },
+  { label: { en: "Logistics / Delivery", es: "Logística / Reparto" }, headline: "Driver & Logistics Operator", primarySkills: ["Chofer", "Repartidor", "Depósito", "Delivery", "Driver"], bonusSkills: ["Autoelevador", "Licencia profesional", "Inventario"], categories: ["logistica", "oficios"] },
+  { label: { en: "Admin / Health / Education", es: "Admin / Salud / Educación" }, headline: "Administrative & Care Assistant", primarySkills: ["Administrativo", "Recepcionista", "Enfermería", "Docente", "Admin"], bonusSkills: ["Excel", "Facturación", "RRHH"], categories: ["administracion", "atencion"] },
+  { label: { en: "React / Node / TS", es: "React / Node / TS" }, headline: "Full Stack TypeScript Engineer", primarySkills: ["TypeScript", "React", "Node.js"], bonusSkills: ["Next.js", "PostgreSQL", "AWS"], categories: ["fullstack", "frontend", "backend"] },
+  { label: { en: ".NET / C# / SQL", es: ".NET / C# / SQL" }, headline: "Senior .NET Backend Engineer", primarySkills: [".NET", "C#", "SQL Server"], bonusSkills: ["Azure", "Fintech", "LLM"], categories: ["backend", "fullstack", "datos", "ia"] },
+  { label: { en: "Python / AI / Data", es: "Python / IA / Datos" }, headline: "Python & AI Engineer", primarySkills: ["Python", "LLM", "FastAPI"], bonusSkills: ["PyTorch", "RAG", "Docker", "PostgreSQL"], categories: ["ia", "backend", "datos"] },
+  { label: { en: "Java / Spring", es: "Java / Spring" }, headline: "Senior Java Backend Engineer", primarySkills: ["Java", "Spring", "Spring Boot"], bonusSkills: ["Kafka", "Kubernetes", "PostgreSQL"], categories: ["backend", "fullstack"] },
+  { label: { en: "DevOps / Cloud", es: "DevOps / Cloud" }, headline: "DevOps / SRE Engineer", primarySkills: ["Kubernetes", "Terraform", "AWS"], bonusSkills: ["Docker", "CI/CD", "Linux", "Go"], categories: ["devops", "backend"] },
+  { label: { en: "Mobile", es: "Mobile" }, headline: "Mobile Engineer", primarySkills: ["React Native", "Swift", "Kotlin"], bonusSkills: ["TypeScript", "Flutter", "GraphQL"], categories: ["mobile", "frontend"] }
 ];
 
 const parseTags = (raw: string) =>
   [...new Set(raw.split(",").map(x => x.trim()).filter(Boolean))].slice(0, 25);
 
 const GUEST_STORAGE_KEY = "openjobs_guest_profile_v1";
+const GUEST_JOBS_STORAGE_KEY = "openjobs_guest_jobs_v1";
 
 function loadGuestData(): DashboardData {
   if (typeof window === "undefined") return GUEST_DATA;
+  let settings = GUEST_DATA.settings;
+  let jobs: Job[] = GUEST_DATA.jobs;
   try {
     const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
-    if (!raw) return GUEST_DATA;
-    const saved = JSON.parse(raw) as Partial<Settings>;
-    return { ...GUEST_DATA, settings: { ...GUEST_DATA.settings, ...saved } };
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<Settings>;
+      settings = { ...GUEST_DATA.settings, ...saved };
+    }
   } catch {
-    return GUEST_DATA;
+    /* ignore */
   }
+  try {
+    const rawJobs = window.localStorage.getItem(GUEST_JOBS_STORAGE_KEY);
+    if (rawJobs) {
+      const parsed = JSON.parse(rawJobs);
+      if (Array.isArray(parsed)) jobs = parsed as Job[];
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ...GUEST_DATA, settings, jobs };
 }
 
 function saveGuestSettings(s: Settings) {
@@ -72,6 +91,47 @@ function saveGuestSettings(s: Settings) {
   } catch {
     /* ignore storage quota */
   }
+}
+
+function saveGuestJobs(jobs: Job[]) {
+  try {
+    window.localStorage.setItem(GUEST_JOBS_STORAGE_KEY, JSON.stringify(jobs.slice(0, 150)));
+  } catch {
+    /* ignore storage quota */
+  }
+}
+
+function inferManualCategory(title: string, description: string, selected?: Category): Category {
+  if (selected) return selected;
+  const text = `${title} ${description}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(manicur|pedicur|nail|unas|peluquer|barber|estetic|cosmetolog|maquill|spa|masaj|depilacion|pestanas)\b/.test(text)) return "belleza";
+  if (/\b(barrender|sweeper|limpieza|cleaner|cleaning|janitor|maestranza|mantenimiento|electricist|plomer|carpinter|pintor|albanil|mecanico|jardiner|soldador|vigilador|conserje|portero)\b/.test(text)) return "oficios";
+  if (/\b(atencion al publico|atencion al cliente|customer service|call center|vendedor|ventas|sales|retail|cajer|cashier|recepcion|mostrador|meser|mozo|camarer|waiter|barista|cociner|chef|repositor|gastronomia)\b/.test(text)) return "atencion";
+  if (/\b(chofer|driver|conductor|repartidor|delivery|courier|cadete|fletero|deposito|warehouse|operario|autoelevador|forklift|logistica)\b/.test(text)) return "logistica";
+  if (/\b(administrativ|secretari|facturacion|contable|rrhh|enfermer|nurse|cuidador|farmacia|docente|maestr|profesor|teacher|ninera)\b/.test(text)) return "administracion";
+  if (/\b(ai|llm|machine learning|deep learning)\b/.test(text)) return "ia";
+  if (/\b(mobile|ios|android|flutter|react native)\b/.test(text)) return "mobile";
+  if (/\b(devops|sre|kubernetes|terraform)\b/.test(text)) return "devops";
+  if (/\b(sql|data engineer|data analyst|bi developer|dba)\b/.test(text)) return "datos";
+  if (/\b(full ?stack|fullstack)\b/.test(text)) return "fullstack";
+  if (/\b(front ?end|frontend|react|angular|vue)\b/.test(text)) return "frontend";
+  if (/\b(back ?end|backend|software engineer|software developer|desarrollador|programador)\b/.test(text)) return "backend";
+  return "otros";
+}
+
+function inferManualArea(location: string): Area {
+  const loc = location.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(remote|remoto|remota|teletrabajo|anywhere|worldwide)\b/.test(loc) && !/\b(hybrid|hibrid)\b/.test(loc)) return "Remoto";
+  if (/\b(europe|europa|spain|espana|madrid|barcelona|germany|berlin|uk|london|france|italy|portugal|netherlands)\b/.test(loc)) return "Europa";
+  if (/\b(latam|argentina|buenos aires|cordoba|rosario|mendoza|mexico|colombia|chile|uruguay|peru|brazil|brasil)\b/.test(loc)) return "Latinoamérica";
+  if (/\b(united states|usa|canada|new york|toronto)\b/.test(loc)) return "EE.UU. / Canadá";
+  return "Local";
+}
+
+function inferManualPay(salary: string, description: string): Job["pay"] {
+  const all = `${salary} ${description}`.toLowerCase();
+  if (/\b(usd|eur|euros?|dolares|dollars?)\b|us\$|u\$s|€|\$\s?\d{2,3}\s?k\b/.test(all)) return "usd_eur";
+  return salary.trim() ? "otra" : "sin_informar";
 }
 
 function LanguageSwitch({ locale, onChange, ariaLabel }: { locale: Locale; onChange: (next: Locale) => void; ariaLabel: string }) {
@@ -176,7 +236,13 @@ export default function Dashboard() {
       setData(prev => {
         if (!prev) return prev;
         const statusById = new Map(prev.jobs.map(j => [j.id, j.status]));
-        const mergedJobs = r.jobs.map(j => ({ ...j, status: statusById.get(j.id) || j.status }));
+        const manualJobs = prev.jobs.filter(j => j.source === "Manual entry");
+        const fetchedIds = new Set(r.jobs.map(j => j.id));
+        const mergedJobs = [
+          ...manualJobs.filter(j => !fetchedIds.has(j.id)),
+          ...r.jobs.map(j => ({ ...j, status: statusById.get(j.id) || j.status }))
+        ];
+        saveGuestJobs(mergedJobs);
         return {
           ...prev,
           settings: current,
@@ -349,26 +415,32 @@ export default function Dashboard() {
             </p>
           </div>
           {(tab === "ofertas" || tab === "guardadas") && (
-            <button
-              className="button primary"
-              disabled={busy || (!data.demo && !data.ready.search)}
-              onClick={() => {
-                if (data.demo) {
-                  const skills = parseTags(quickSkills);
-                  const next = { ...data.settings, primarySkills: skills };
-                  saveGuestSettings(next);
-                  runGuestSearch(next);
-                } else {
-                  action(async () => {
-                    const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
-                    if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
-                  }, t.toast.searchDone);
-                }
-              }}
-            >
-              {busy ? <Loader2 className="spin" size={17} /> : <Search size={17} />}
-              {t.pageHead.searchNow}
-            </button>
+            <div className="page-head-actions">
+              <button className="button secondary" type="button" onClick={() => setShowImport(true)}>
+                <Plus size={17} />
+                {t.pageHead.addJobBtn}
+              </button>
+              <button
+                className="button primary"
+                disabled={busy || (!data.demo && !data.ready.search)}
+                onClick={() => {
+                  if (data.demo) {
+                    const skills = parseTags(quickSkills);
+                    const next = { ...data.settings, primarySkills: skills };
+                    saveGuestSettings(next);
+                    runGuestSearch(next);
+                  } else {
+                    action(async () => {
+                      const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
+                      if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
+                    }, t.toast.searchDone);
+                  }
+                }}
+              >
+                {busy ? <Loader2 className="spin" size={17} /> : <Search size={17} />}
+                {t.pageHead.searchNow}
+              </button>
+            </div>
           )}
         </div>
 
@@ -376,6 +448,7 @@ export default function Dashboard() {
           <Profile
             data={data}
             busy={busy}
+            locale={locale}
             t={t}
             onAction={action}
             onGuestSave={next => {
@@ -396,9 +469,9 @@ export default function Dashboard() {
                   <small>{t.quickSearch.subtitle}</small>
                 </div>
                 <div className="preset-row">
-                  {STACK_PRESETS.map(p => (
+                  {JOB_PRESETS.map(p => (
                     <button
-                      key={p.label}
+                      key={p.label.en}
                       type="button"
                       disabled={busy}
                       onClick={() => {
@@ -409,7 +482,7 @@ export default function Dashboard() {
                         runGuestSearch(next);
                       }}
                     >
-                      {p.label}
+                      {p.label[locale]}
                     </button>
                   ))}
                 </div>
@@ -465,7 +538,7 @@ export default function Dashboard() {
 
                 <div className="filter-tabs" role="group" aria-label={t.offers.categoryAria}>
                   <button className={category === "todas" ? "selected" : ""} onClick={() => setCategory("todas")}>{t.offers.allCategories}</button>
-                  {data.settings.categories.map(c => (
+                  {[...new Set([...data.settings.categories, ...data.jobs.filter(j => j.status !== "descartada").map(j => j.category)])].map(c => (
                     <button key={c} className={category === c ? "selected" : ""} onClick={() => setCategory(c)}>
                       {t.categories[c]}
                     </button>
@@ -505,7 +578,12 @@ export default function Dashboard() {
                         disabled={busy}
                         onSave={() => {
                           if (data.demo) {
-                            setData(prev => prev ? { ...prev, jobs: prev.jobs.map(x => x.id === j.id ? { ...x, status: x.status === "guardada" ? "nueva" : "guardada" } : x) } : prev);
+                            setData(prev => {
+                              if (!prev) return prev;
+                              const nextJobs = prev.jobs.map(x => x.id === j.id ? { ...x, status: x.status === "guardada" ? "nueva" as const : "guardada" as const } : x);
+                              saveGuestJobs(nextJobs);
+                              return { ...prev, jobs: nextJobs };
+                            });
                             setToast(j.status === "guardada" ? t.toast.unsaved : t.toast.savedGuest);
                             return;
                           }
@@ -516,7 +594,12 @@ export default function Dashboard() {
                         }}
                         onDiscard={() => {
                           if (data.demo) {
-                            setData(prev => prev ? { ...prev, jobs: prev.jobs.map(x => x.id === j.id ? { ...x, status: "descartada" } : x) } : prev);
+                            setData(prev => {
+                              if (!prev) return prev;
+                              const nextJobs = prev.jobs.map(x => x.id === j.id ? { ...x, status: "descartada" as const } : x);
+                              saveGuestJobs(nextJobs);
+                              return { ...prev, jobs: nextJobs };
+                            });
                             setToast(t.toast.discarded);
                             return;
                           }
@@ -620,11 +703,44 @@ export default function Dashboard() {
 
       {showImport && (
         <ImportModal
-          demo={!!data.demo}
-          skills={data.settings.primarySkills}
           t={t}
           onClose={() => setShowImport(false)}
           onSave={async body => {
+            if (data.demo) {
+              const now = new Date().toISOString();
+              const cat = inferManualCategory(body.title, body.description, body.category);
+              const area = inferManualArea(body.location);
+              const pay = inferManualPay(body.salary, body.description);
+              const newJob: Job = {
+                id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                source: "Manual entry",
+                source_id: `manual-${Date.now()}`,
+                url: body.url || "",
+                title: body.title,
+                company: body.company,
+                location: body.location,
+                description: body.description,
+                salary: body.salary,
+                category: cat,
+                pay,
+                score: area === "Remoto" ? 60 : 50,
+                area,
+                warnings: [],
+                status: "nueva",
+                first_seen: now,
+                last_seen: now,
+                published_at: now
+              };
+              setData(prev => {
+                if (!prev) return prev;
+                const nextJobs = [newJob, ...prev.jobs];
+                saveGuestJobs(nextJobs);
+                return { ...prev, jobs: nextJobs };
+              });
+              setShowImport(false);
+              setToast(t.toast.guestImportDone);
+              return;
+            }
             await action(() => api("jobs/import", "POST", body, t.genericError), t.toast.importDone);
             setShowImport(false);
           }}
@@ -851,12 +967,14 @@ function JobCard({
 function Profile({
   data,
   busy,
+  locale,
   t,
   onAction,
   onGuestSave
 }: {
   data: DashboardData;
   busy: boolean;
+  locale: Locale;
   t: Messages;
   onAction: (fn: () => Promise<unknown>, message: string) => Promise<void>;
   onGuestSave: (s: Settings) => void;
@@ -867,7 +985,7 @@ function Profile({
   const [excludeText, setExcludeText] = useState(data.settings.excludeKeywords.join(", "));
   const [consent, setConsent] = useState(false);
 
-  function applyPreset(p: typeof STACK_PRESETS[number]) {
+  function applyPreset(p: typeof JOB_PRESETS[number]) {
     setS(prev => ({ ...prev, headline: p.headline, primarySkills: p.primarySkills, bonusSkills: p.bonusSkills, categories: p.categories }));
     setPrimaryText(p.primarySkills.join(", "));
     setBonusText(p.bonusSkills.join(", "));
@@ -909,8 +1027,8 @@ function Profile({
 
         <p className="help"><strong>{t.profile.presetsTitle}</strong></p>
         <div className="preset-row">
-          {STACK_PRESETS.map(p => (
-            <button key={p.label} type="button" onClick={() => applyPreset(p)}>{p.label}</button>
+          {JOB_PRESETS.map(p => (
+            <button key={p.label.en} type="button" onClick={() => applyPreset(p)}>{p.label[locale]}</button>
           ))}
         </div>
 
@@ -1144,9 +1262,10 @@ function DraftModal({
       : job.area === "Europa" || job.area === "EE.UU. / Canadá"
       ? "internacional"
       : "general";
+  const hasExternalUrl = /^https:\/\//i.test(job.url);
   const currentCv = data.cvs.find(c => c.category === preferred) || data.cvs[0];
   const starting = initialDraft(job, data.settings);
-  const [form, setForm] = useState({ revision: 0, recipient: "", contactSource: job.url, subject: starting.subject, body: starting.body, cvId: currentCv?.id || "" });
+  const [form, setForm] = useState({ revision: 0, recipient: "", contactSource: hasExternalUrl ? job.url : "", subject: starting.subject, body: starting.body, cvId: currentCv?.id || "" });
   const [preview, setPreview] = useState<Draft | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1235,7 +1354,11 @@ function DraftModal({
         <span>{job.company || t.draftModal.companyFallback}</span>
         <span><MapPin size={14} />{job.location}</span>
         <span><Globe size={14} />{t.areas[job.area]}</span>
-        <a href={job.url} target="_blank" rel="noopener noreferrer">{t.draftModal.viewPosting(job.source)} <ArrowUpRight size={15} /></a>
+        {hasExternalUrl ? (
+          <a href={job.url} target="_blank" rel="noopener noreferrer">{t.draftModal.viewPosting(job.source)} <ArrowUpRight size={15} /></a>
+        ) : (
+          <span>{t.draftModal.manualEntryBadge}</span>
+        )}
       </div>
       {job.warnings.map(w => <p className="job-warning" key={w}>{translateWarning(w, locale)}</p>)}
       <p className="offer-description">{job.description}</p>
@@ -1247,10 +1370,12 @@ function DraftModal({
             <p>{t.draftModal.guestNote}</p>
           </div>
           <div className="modal-actions">
-            <a className="button primary" href={job.url} target="_blank" rel="noopener noreferrer">
-              {t.draftModal.goToPosting(job.source)} <ArrowUpRight size={16} />
-            </a>
-            <button type="button" className="button secondary" onClick={onOpenAuth}>
+            {hasExternalUrl && (
+              <a className="button primary" href={job.url} target="_blank" rel="noopener noreferrer">
+                {t.draftModal.goToPosting(job.source)} <ArrowUpRight size={16} />
+              </a>
+            )}
+            <button type="button" className={hasExternalUrl ? "button secondary" : "button primary"} onClick={onOpenAuth}>
               {t.draftModal.createOrSignIn}
             </button>
           </div>
@@ -1334,20 +1459,45 @@ function DraftModal({
   );
 }
 
-function ImportModal({ demo, skills, t, onClose, onSave }: { demo: boolean; skills: string[]; t: Messages; onClose: () => void; onSave: (data: unknown) => Promise<void> }) {
+interface ImportPayload {
+  url: string;
+  title: string;
+  company: string;
+  location: string;
+  salary: string;
+  category?: Category;
+  description: string;
+  sourceConsent: boolean;
+}
+
+function ImportModal({ t, onClose, onSave }: { t: Messages; onClose: () => void; onSave: (data: ImportPayload) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const rawUrl = String(f.get("url") || "").trim();
+    if (rawUrl) {
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== "https:") throw new Error("https");
+      } catch {
+        setError(t.importModal.invalidUrl);
+        return;
+      }
+    }
+    const rawCat = String(f.get("category") || "").trim();
+    setError("");
     setBusy(true);
     try {
       await onSave({
-        url: f.get("url"),
-        title: f.get("title"),
-        company: f.get("company"),
-        location: f.get("location"),
-        salary: f.get("salary"),
-        description: f.get("description"),
+        url: rawUrl,
+        title: String(f.get("title") || "").trim(),
+        company: String(f.get("company") || "").trim(),
+        location: String(f.get("location") || "").trim(),
+        salary: String(f.get("salary") || "").trim(),
+        category: rawCat ? (rawCat as Category) : undefined,
+        description: String(f.get("description") || "").trim(),
         sourceConsent: f.get("sourceConsent") === "on"
       });
     } finally {
@@ -1357,19 +1507,24 @@ function ImportModal({ demo, skills, t, onClose, onSave }: { demo: boolean; skil
 
   return (
     <Modal title={t.importModal.title} closeAria={t.modal.closeAria} onClose={onClose}>
-      <p className="help">
-        {t.importModal.helpBase}
-        {skills.length > 0 ? t.importModal.helpSkills(skills.slice(0, 4).join(", ")) : ""}
-      </p>
+      <p className="help">{t.importModal.helpBase}</p>
       <form onSubmit={submit}>
-        <label>{t.importModal.urlLabel}<input name="url" type="url" required placeholder="https://…" /></label>
+        <label>
+          {t.importModal.categoryLabel}
+          <select name="category" defaultValue="">
+            <option value="">{t.importModal.categoryAuto}</option>
+            {CATEGORIES.map(c => <option key={c} value={c}>{t.categories[c]}</option>)}
+          </select>
+        </label>
         <label>{t.importModal.titleLabel}<input name="title" required maxLength={250} placeholder={t.importModal.titlePlaceholder} /></label>
         <label>{t.importModal.companyLabel}<input name="company" maxLength={160} /></label>
         <label>{t.importModal.locationLabel}<input name="location" required placeholder={t.importModal.locationPlaceholder} /></label>
         <label>{t.importModal.salaryLabel}<input name="salary" maxLength={150} /></label>
-        <label>{t.importModal.descriptionLabel}<textarea name="description" required minLength={20} maxLength={10000} rows={6} /></label>
+        <label>{t.importModal.urlLabel}<input name="url" type="url" placeholder={t.importModal.urlPlaceholder} /></label>
+        <label>{t.importModal.descriptionLabel}<textarea name="description" required minLength={10} maxLength={10000} rows={5} placeholder={t.importModal.descriptionPlaceholder} /></label>
         <label className="checkbox"><input type="checkbox" name="sourceConsent" required />{t.importModal.consentText}</label>
-        <button className="button primary" disabled={busy || demo}><Plus size={17} />{t.importModal.submitBtn}</button>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="button primary" disabled={busy}><Plus size={17} />{t.importModal.submitBtn}</button>
       </form>
     </Modal>
   );

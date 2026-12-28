@@ -15,7 +15,7 @@ vi.mock("@/lib/db", () => ({
 import { authenticateUser, createUser, dashboard, getSettings, ingest } from "@/lib/store";
 import { saveDraft, approveApplication } from "@/lib/applications";
 import { encryptCv, encryptText } from "@/lib/crypto";
-import { hash } from "@/lib/rules";
+import { hash, manualJobUrl } from "@/lib/rules";
 import { q } from "@/lib/db";
 
 beforeAll(async () => {
@@ -132,5 +132,26 @@ describe("multi-user isolation, encryption at rest & application flow", () => {
     expect(bobDash.user.email).toBe("bob@example.com");
     expect(bobDash.cvs).toHaveLength(0);
     expect(bobDash.deliveries).toHaveLength(0);
+
+    // Manual entry of non-IT local jobs without external URLs persists cleanly in PostgreSQL
+    const manualUrl = manualJobUrl("Manicurista", "Bella Studio", "Buenos Aires");
+    const manualRes = await ingest(
+      bob.id,
+      {
+        source: "Manual entry",
+        sourceId: hash(manualUrl),
+        url: manualUrl,
+        title: "Manicurista",
+        company: "Bella Studio",
+        location: "Buenos Aires",
+        description: "Manicura semipermanente y atención en salón.",
+        salary: ""
+      },
+      bobSettings,
+      true
+    );
+    expect(manualRes.added).toBe(true);
+    const bobAfter = await dashboard(bob.id);
+    expect(bobAfter.jobs.some(j => j.title === "Manicurista" && j.category === "belleza")).toBe(true);
   });
 });

@@ -95,12 +95,13 @@ export const approveSchema = z.object({
 });
 
 export const importSchema = z.object({
-  url: publicUrl,
+  url: z.union([publicUrl, z.literal("")]).default(""),
   title: line(250),
-  company: z.string().trim().max(160),
+  company: z.string().trim().max(160).default(""),
   location: line(200),
-  salary: z.string().trim().max(150),
-  description: z.string().trim().min(20).max(10000),
+  salary: z.string().trim().max(150).default(""),
+  category: z.enum(CATEGORIES).optional(),
+  description: z.string().trim().min(10).max(10000),
   sourceConsent: z.literal(true)
 });
 

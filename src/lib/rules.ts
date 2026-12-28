@@ -1,8 +1,23 @@
 import { createHash } from "node:crypto";
 import type { Area, CandidateJob, Category, Pay, SearchProfile } from "./types";
-import { DEFAULT_PROFILE, defaultSettings } from "./types";
+import { DEFAULT_PROFILE, IT_CATEGORIES, defaultSettings } from "./types";
 
 export { DEFAULT_PROFILE, defaultSettings };
+
+const IT_CATEGORY_SET = new Set<Category>(IT_CATEGORIES);
+
+export function isItOnlyProfile(profile: Pick<SearchProfile, "categories">): boolean {
+  return profile.categories.length > 0 && profile.categories.every(c => IT_CATEGORY_SET.has(c));
+}
+
+export function manualJobUrl(title: string, company: string, location: string): string {
+  const digest = hash(`manual:${normalize(title)}|${normalize(company)}|${normalize(location)}`).slice(0, 24);
+  return `manual://local/${digest}`;
+}
+
+export function isManualUrl(url: string): boolean {
+  return /^manual:\/\/local\/[a-f0-9]{16,64}$/.test(url);
+}
 
 export const normalize = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -83,6 +98,12 @@ const DEVOPS = /\b(devops|sre|site reliability|platform engineer|cloud engineer|
 const DATA_TITLE = /\b(sql|database|dba|bases? de datos|data engineer|data analyst|bi developer|etl|analytics engineer|dbt|snowflake|spark|airflow)\b/;
 const BACKEND = /\b(back ?end|backend|api|microservices|server|software engineer|software developer|desarrollador|ingeniero|programador|architect|arquitecto)\b/;
 
+const BELLEZA = /\b(manicurista|manicura|manicurist|pedicurista|pedicura|nail tech|nail technician|nails?|unas|esculpidas|peluquer[oa]|peluqueria|barber[oa]?|barberia|hairdresser|stylist|estilista|esteticista|estetica|cosmetolog[oa]|cosmetology|maquillador[a]?|makeup|spa|masajista|massage|depilacion|pestanas|lash|cejas|brow)\b/;
+const OFICIOS = /\b(barrendero|barrendera|street sweeper|sweeper|limpieza|cleaner|cleaning|janitor|housekeeping|mucama|maestranza|mantenimiento|maintenance|electricista|electrician|plomero|plumber|fontanero|carpintero|carpenter|pintor|painter|albanil|construction|obra|mecanico|mechanic|jardinero|gardener|paisajista|soldador|welder|herrero|cerrajero|techista|vigilador|seguridad privada|guardia|portero|encargado de edificio|conserje|handyman)\b/;
+const ATENCION = /\b(atencion al publico|atencion al cliente|customer service|customer support|call center|vendedor[a]?|ventas|sales|retail|cajero|cajera|cashier|recepcionista|receptionist|mostrador|mesero|mesera|mozo|camarero|camarera|waiter|waitress|barista|bartender|cocinero|cocinera|ayudante de cocina|chef|bachero|panadero|pastelero|repositor|store clerk|shop assistant|hostess|anfitrion|telemarketer|promotor[a]?|gastronomia|hospitality|hotel)\b/;
+const LOGISTICA = /\b(chofer|driver|conductor|repartidor|delivery|courier|cadete|mensajero|fletero|camionero|truck driver|deposito|warehouse|almacen|operario|autoelevador|clarkista|forklift|logistica|logistics|despachante|stock|inventario|empaque|picker|packing)\b/;
+const ADMINISTRACION = /\b(administrativo|administrativa|admin assistant|office manager|secretaria|secretario|asistente administrativo|facturacion|contable|contador|accounting|recursos humanos|rrhh|enfermero|enfermera|nurse|cuidador[a]?|caregiver|acompanante terapeutico|farmacia|odontolog[oa]|medico|docente|maestro|maestra|profesor[a]?|teacher|tutor|ninera|babysitter|nanny)\b/;
+
 const REMOTE_LOC = /\b(remote|remoto|remota|teletrabajo|home office|work from home|wfh|anywhere|worldwide|distributed)\b/;
 const REMOTE_TEXT = /\b(fully remote|100 remote|remote first|remote position|remote role|remote job|work from home|trabajo remoto|100 remoto|modalidad remota|teletrabajo)\b/;
 const HYBRID = /\b(hybrid|hibrido|hibrida|on site|onsite|presencial|in office)\b/;
@@ -96,12 +117,21 @@ const EU_ONLY = /\b(eu|europe|european|uk|emea) (only|residents?|based)\b|right 
 const RELOCATION = /\b(relocation|relocate|visa sponsorship|sponsorship|sponsor visa|reubicacion|relocalizacion)\b/;
 const LOCAL_LANGUAGE = /\b(german|deutsch|dutch|french|polish|croatian|hrvatski|italian) (is )?(required|mandatory|fluent|c1|b2|native)\b|\b(fluent|native|c1|b2) (in )?(german|deutsch|dutch|french|polish|croatian|italian)\b|deutschkenntnisse|fliessend deutsch|german speaking/;
 
-function detectCategory(title: string, body: string, allowed: Category[]): Category | null {
+export function detectCategory(title: string, body: string, allowed: Category[], categoryHint?: Category): Category | null {
+  if (categoryHint) {
+    if (!allowed.length || allowed.includes(categoryHint)) return categoryHint;
+    return categoryHint;
+  }
   const t = normalize(title);
   const b = normalize(body);
-  let detected: Category | null = null;
+  let detected: Category;
 
   if (AI_TITLE.test(t) && AI_ROLE.test(t) && !AI_EXCLUDE.test(t)) detected = "ia";
+  else if (BELLEZA.test(t)) detected = "belleza";
+  else if (OFICIOS.test(t)) detected = "oficios";
+  else if (ATENCION.test(t)) detected = "atencion";
+  else if (LOGISTICA.test(t)) detected = "logistica";
+  else if (ADMINISTRACION.test(t)) detected = "administracion";
   else if (MOBILE.test(t)) detected = "mobile";
   else if (DEVOPS.test(t)) detected = "devops";
   else if (DATA_TITLE.test(t)) detected = "datos";
@@ -109,26 +139,35 @@ function detectCategory(title: string, body: string, allowed: Category[]): Categ
   else if (FRONTEND.test(t)) detected = "frontend";
   else if (BACKEND.test(t)) detected = "backend";
   else if (!AI_EXCLUDE.test(t) && new Set(b.match(AI_BODY) || []).size >= 2) detected = "ia";
-  else detected = "backend";
+  else if (BELLEZA.test(b)) detected = "belleza";
+  else if (OFICIOS.test(b)) detected = "oficios";
+  else if (ATENCION.test(b)) detected = "atencion";
+  else if (LOGISTICA.test(b)) detected = "logistica";
+  else if (ADMINISTRACION.test(b)) detected = "administracion";
+  else detected = "otros";
 
   if (!allowed.length) return detected;
   if (allowed.includes(detected)) return detected;
-  // Si el título es genérico ("Software Engineer") y coincide con skills del usuario, usar su categoría preferida.
-  if (detected === "backend" && !/\b(back ?end|backend)\b/.test(t)) return allowed[0];
+  // If the title is generic ("Software Engineer") and matches user skills, use their preferred IT category.
+  if (detected === "backend" && !/\b(back ?end|backend)\b/.test(t)) {
+    const preferredIt = allowed.find(c => IT_CATEGORY_SET.has(c));
+    if (preferredIt) return preferredIt;
+  }
+  if (detected === "otros" && allowed.includes("otros")) return "otros";
   return null;
 }
 
-export function categorize(title: string, description: string, profile: SearchProfile = DEFAULT_PROFILE): Category | null {
+export function categorize(title: string, description: string, profile: SearchProfile = DEFAULT_PROFILE, categoryHint?: Category): Category | null {
   const t = normalize(title);
   const tl = lowerText(title);
   const body = plain(description);
   const bl = lowerText(body);
 
-  // Filtro por seniority configurado
+  // Filter by configured seniority
   if ((profile.seniority === "senior" || profile.seniority === "lead") && JUNIOR.test(t)) return null;
   if (profile.seniority === "mid" && INTERN.test(t)) return null;
 
-  // Filtro por palabras excluidas del usuario
+  // Filter by user-excluded keywords
   for (const ex of profile.excludeKeywords) {
     if (countSkill(tl, ex) > 0) return null;
   }
@@ -138,13 +177,26 @@ export function categorize(title: string, description: string, profile: SearchPr
     const titleHits = primary.filter(s => countSkill(tl, s) > 0);
     const bodyHits = primary.filter(s => countSkill(bl, s) > 0);
     if (!titleHits.length && !bodyHits.length) return null;
-    // Si el skill no está en el título, pedir al menos un título IT reconocible.
-    if (!titleHits.length && !BACKEND.test(t) && !FRONTEND.test(t) && !FULLSTACK.test(t) && !DATA_TITLE.test(t) && !DEVOPS.test(t) && !MOBILE.test(t) && !AI_TITLE.test(t)) {
+    // If the skill isn't in the title, require a recognizable role title unless "otros" is enabled.
+    const recognizedTitle =
+      BACKEND.test(t) ||
+      FRONTEND.test(t) ||
+      FULLSTACK.test(t) ||
+      DATA_TITLE.test(t) ||
+      DEVOPS.test(t) ||
+      MOBILE.test(t) ||
+      AI_TITLE.test(t) ||
+      ATENCION.test(t) ||
+      OFICIOS.test(t) ||
+      BELLEZA.test(t) ||
+      LOGISTICA.test(t) ||
+      ADMINISTRACION.test(t);
+    if (!titleHits.length && !recognizedTitle && !profile.categories.includes("otros")) {
       return null;
     }
   }
 
-  return detectCategory(title, body, profile.categories);
+  return detectCategory(title, body, profile.categories, categoryHint);
 }
 
 export function searchArea(j: Pick<CandidateJob, "title" | "location" | "description">, profile: SearchProfile = DEFAULT_PROFILE): Area | null {
@@ -173,10 +225,34 @@ export function classify(
   j: CandidateJob,
   profile: SearchProfile = DEFAULT_PROFILE
 ): { category: Category; pay: Pay; score: number; warnings: string[]; area: Area } | null {
-  const category = categorize(j.title, j.description, profile);
+  const category = categorize(j.title, j.description, profile, j.categoryHint);
   if (!category) return null;
   const area = searchArea(j, profile);
   if (!area) return null;
+
+  return scoreAndWarn(j, profile, category, area);
+}
+
+export function classifyManual(
+  j: CandidateJob,
+  profile: SearchProfile = DEFAULT_PROFILE
+): { category: Category; pay: Pay; score: number; warnings: string[]; area: Area } {
+  const category =
+    detectCategory(j.title, plain(j.description), [], j.categoryHint) ||
+    j.categoryHint ||
+    "otros";
+  const area =
+    searchArea(j, { ...profile, remote: true, europe: true, latam: true, usCanada: true }) ||
+    "Local";
+  return scoreAndWarn(j, profile, category, area);
+}
+
+function scoreAndWarn(
+  j: CandidateJob,
+  profile: SearchProfile,
+  category: Category,
+  area: Area
+): { category: Category; pay: Pay; score: number; warnings: string[]; area: Area } {
 
   const loc = normalize(j.location);
   const title = normalize(j.title);
@@ -245,7 +321,8 @@ export function classify(
 }
 
 export function identityKeys(j: CandidateJob): string[] {
-  const keys = [hash(`url:${canonicalUrl(j.url)}`), hash(`source:${j.source}:${j.sourceId}`)];
+  const urlKey = isManualUrl(j.url) ? j.url : canonicalUrl(j.url);
+  const keys = [hash(`url:${urlKey}`), hash(`source:${j.source}:${j.sourceId}`)];
   if (j.company.trim() && !/^(confidencial|confidential|empresa|company|a convenir)$/i.test(j.company.trim())) {
     keys.push(
       hash(
