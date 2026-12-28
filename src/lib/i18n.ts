@@ -129,6 +129,7 @@ export interface Messages {
     logout: string;
   };
   topbar: {
+    localFirst: (place: string) => string;
     remoteFirst: string;
     customSearch: string;
   };
@@ -508,6 +509,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       logout: "Sign out"
     },
     topbar: {
+      localFirst: place => `Local first (${place})`,
       remoteFirst: "Remote-first",
       customSearch: "Custom search"
     },
@@ -888,6 +890,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       logout: "Cerrar sesión"
     },
     topbar: {
+      localFirst: place => `Local primero (${place})`,
       remoteFirst: "Remoto primero",
       customSearch: "Búsqueda personalizada"
     },

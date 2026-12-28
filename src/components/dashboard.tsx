@@ -59,11 +59,63 @@ const parseTags = (raw: string) =>
 
 const GUEST_STORAGE_KEY = "openjobs_guest_profile_v1";
 const GUEST_JOBS_STORAGE_KEY = "openjobs_guest_jobs_v1";
+const GUEST_LOCAL_CLEARED_KEY = "openjobs_local_cleared_v1";
+
+function detectLocalCountry(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (/^America\/(Argentina|Buenos_Aires|Cordoba|Rosario|Mendoza|Catamarca|Jujuy|Tucuman|Salta)/i.test(tz)) return "Argentina";
+    if (/^America\/Montevideo/i.test(tz)) return "Uruguay";
+    if (/^America\/Santiago/i.test(tz)) return "Chile";
+    if (/^America\/Lima/i.test(tz)) return "Peru";
+    if (/^America\/Bogota/i.test(tz)) return "Colombia";
+    if (/^America\/(Mexico_City|Monterrey|Tijuana|Cancun|Merida|Chihuahua)/i.test(tz)) return "Mexico";
+    if (/^America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Manaus|Belem)/i.test(tz)) return "Brazil";
+    if (/^America\/Guayaquil/i.test(tz)) return "Ecuador";
+    if (/^America\/Costa_Rica/i.test(tz)) return "Costa Rica";
+    if (/^Europe\/(Madrid|Canary)/i.test(tz)) return "Spain";
+    if (/^Europe\/London/i.test(tz)) return "United Kingdom";
+    if (/^Europe\/Berlin/i.test(tz)) return "Germany";
+    if (/^Europe\/Paris/i.test(tz)) return "France";
+    if (/^Europe\/Rome/i.test(tz)) return "Italy";
+    if (/^Europe\/Lisbon/i.test(tz)) return "Portugal";
+    if (/^Europe\/Amsterdam/i.test(tz)) return "Netherlands";
+    if (/^Europe\/Dublin/i.test(tz)) return "Ireland";
+    if (/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Montreal)/i.test(tz)) return "Canada";
+    if (/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Detroit|Miami)/i.test(tz)) return "United States";
+    if (/^Australia\//i.test(tz)) return "Australia";
+
+    const lang = (navigator.language || "").toUpperCase();
+    if (lang.endsWith("-AR")) return "Argentina";
+    if (lang.endsWith("-ES")) return "Spain";
+    if (lang.endsWith("-MX")) return "Mexico";
+    if (lang.endsWith("-CL")) return "Chile";
+    if (lang.endsWith("-UY")) return "Uruguay";
+    if (lang.endsWith("-PE")) return "Peru";
+    if (lang.endsWith("-CO")) return "Colombia";
+    if (lang.endsWith("-BR")) return "Brazil";
+    if (lang.endsWith("-US")) return "United States";
+    if (lang.endsWith("-GB")) return "United Kingdom";
+    if (lang.endsWith("-CA")) return "Canada";
+    if (lang.endsWith("-DE")) return "Germany";
+    if (lang.endsWith("-FR")) return "France";
+  } catch {
+    /* ignore */
+  }
+  return "Argentina";
+}
 
 function loadGuestData(): DashboardData {
   if (typeof window === "undefined") return GUEST_DATA;
   let settings = GUEST_DATA.settings;
   let jobs: Job[] = GUEST_DATA.jobs;
+  let explicitlyCleared = false;
+  try {
+    explicitlyCleared = window.localStorage.getItem(GUEST_LOCAL_CLEARED_KEY) === "1";
+  } catch {
+    /* ignore */
+  }
   try {
     const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
     if (raw) {
@@ -72,6 +124,9 @@ function loadGuestData(): DashboardData {
     }
   } catch {
     /* ignore */
+  }
+  if (!settings.localCountry.trim() && !explicitlyCleared) {
+    settings = { ...settings, localCountry: detectLocalCountry() };
   }
   try {
     const rawJobs = window.localStorage.getItem(GUEST_JOBS_STORAGE_KEY);
@@ -226,11 +281,21 @@ export default function Dashboard() {
     if (!data) return;
     const place = rawPlace.trim().slice(0, 80);
     setQuickLocal(place);
+    try {
+      if (place) window.localStorage.removeItem(GUEST_LOCAL_CLEARED_KEY);
+      else window.localStorage.setItem(GUEST_LOCAL_CLEARED_KEY, "1");
+    } catch {
+      /* ignore */
+    }
     const nextSettings: Settings = { ...data.settings, localCountry: place };
     if (data.demo) {
       saveGuestSettings(nextSettings);
       setData(prev => (prev ? { ...prev, settings: nextSettings } : prev));
-      setToast(place ? t.toast.localSaved(place) : t.toast.localCleared);
+      if (place) {
+        await runGuestSearch(nextSettings);
+      } else {
+        setToast(t.toast.localCleared);
+      }
       return;
     }
     await action(
@@ -267,8 +332,9 @@ export default function Dashboard() {
         t.genericError
       );
       const localMatchCount = r.jobs.filter(j => matchesLocalRegion(j, current.localCountry)).length;
-      const shouldFallbackToAll = zone === "Local" && r.jobs.length > 0 && localMatchCount === 0;
-      if (shouldFallbackToAll) setZone("todas");
+      const shouldFallbackToAll = r.jobs.length > 0 && localMatchCount === 0;
+      if (localMatchCount > 0) setZone("Local");
+      else if (shouldFallbackToAll) setZone("todas");
       setData(prev => {
         if (!prev) return prev;
         const statusById = new Map(prev.jobs.map(j => [j.id, j.status]));
@@ -430,7 +496,14 @@ export default function Dashboard() {
 
       <main className="main">
         <header className="topbar">
-          <span><span className="live-dot" />{data.settings.remote ? t.topbar.remoteFirst : t.topbar.customSearch}</span>
+          <span>
+            <span className="live-dot" />
+            {data.settings.localCountry.trim()
+              ? t.topbar.localFirst(data.settings.localCountry.trim())
+              : data.settings.remote
+              ? t.topbar.remoteFirst
+              : t.topbar.customSearch}
+          </span>
           <div className="topbar-right">
             <span className="topbar-place"><Globe size={14} /> {formatRegions(data.settings, locale)}</span>
             <LanguageSwitch locale={locale} onChange={changeLocale} ariaLabel={t.languageLabel} />

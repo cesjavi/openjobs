@@ -246,9 +246,9 @@ export function searchArea(j: Pick<CandidateJob, "title" | "location" | "descrip
   const hybrid = HYBRID.test(loc) || HYBRID.test(title);
   const remote = !hybrid && (REMOTE_LOC.test(loc) || REMOTE_LOC.test(title) || (REMOTE_TEXT.test(text) && !HYBRID.test(text)));
 
-  if (remote && profile.remote) return "Remoto";
   const local = normalize(profile.localCountry || "");
   if (local && (loc.includes(local) || title.includes(local))) return "Local";
+  if (remote && profile.remote) return "Remoto";
   if (EUROPE.test(loc) && profile.europe) return "Europa";
   if (LATAM.test(loc) && profile.latam) return "Latinoamérica";
   if (US_CANADA.test(loc) && profile.usCanada) return "EE.UU. / Canadá";
@@ -304,8 +304,8 @@ function scoreAndWarn(
   const warnings: string[] = [];
 
   let score =
+    area === "Local" ? 60 :
     area === "Remoto" ? 50 :
-    area === "Local" ? 40 :
     area === "Europa" || area === "Latinoamérica" ? 35 : 30;
 
   const primary = expandSearchTerms(profile.primarySkills);

@@ -73,7 +73,7 @@ export function resolveTalentTarget(profile: SearchProfile): { host: string; loc
 
 export function talentQueries(profile: SearchProfile): string[] {
   const raw = profile.primarySkills.map(s => s.trim()).filter(Boolean);
-  if (!raw.length) return ["atencion al publico"];
+  if (!raw.length) return ["atencion al publico", "ventas", "limpieza"];
   const expanded: string[] = [];
   for (const s of raw.slice(0, 3)) {
     const norm = normalize(s);
