@@ -18,10 +18,16 @@ export function merge(into: SourceResult, r: SourceResult) {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote">) {
-  const list: ("google" | "jooble" | "himalayas" | "jobicy" | "remotive" | "arbeitnow")[] = [];
+export function configuredSources(profile: Pick<SearchProfile, "europe" | "remote" | "latam" | "usCanada" | "localCountry">) {
+  const list: ("google" | "jooble" | "talent" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow")[] = [];
   if (process.env.SERPAPI_API_KEY) list.push("google");
   if (process.env.JOOBLE_API_KEY) list.push("jooble");
+  if (process.env.TALENT_ENABLED !== "false" && (profile.localCountry.trim() || profile.latam || profile.europe || profile.usCanada)) {
+    list.push("talent");
+  }
+  if (process.env.GETONBRD_ENABLED !== "false" && (profile.latam || profile.remote || profile.localCountry.trim())) {
+    list.push("getonbrd");
+  }
   if (process.env.HIMALAYAS_ENABLED !== "false") list.push("himalayas");
   if (process.env.JOBICY_ENABLED !== "false" && profile.remote) list.push("jobicy");
   if (process.env.REMOTIVE_ENABLED !== "false" && profile.remote) list.push("remotive");
@@ -32,6 +38,8 @@ export function configuredSources(profile: Pick<SearchProfile, "europe" | "remot
 export const SOURCE_NAMES = {
   google: "Google Jobs (SerpAPI)",
   jooble: "Jooble",
+  talent: "Talent.com",
+  getonbrd: "Get on Board",
   himalayas: "Himalayas",
   jobicy: "Jobicy",
   remotive: "Remotive",

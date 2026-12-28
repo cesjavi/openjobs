@@ -533,7 +533,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Quick search by role or skills",
       title: "Pick a role or stack and search without signing up",
-      subtitle: "Live search across Himalayas, Jobicy, Remotive, and Arbeitnow, or add any local job manually",
+      subtitle: "Live local & remote search across Talent.com, Get on Board, Himalayas, Jobicy, Remotive, and Arbeitnow",
       skillsAria: "Primary roles or skills",
       skillsPlaceholder: "e.g. TypeScript, React, Manicurist, Street Sweeper, Customer Service...",
       localAria: "Local country or city",
@@ -913,7 +913,7 @@ export const MESSAGES: Record<Locale, Messages> = {
     quickSearch: {
       ariaLabel: "Búsqueda rápida por rubro o habilidades",
       title: "Elegí tu rubro o stack y buscá sin registrarte",
-      subtitle: "Consulta en vivo en Himalayas, Jobicy, Remotive y Arbeitnow, o agregá cualquier trabajo local",
+      subtitle: "Búsqueda local y remota en vivo en Talent.com, Get on Board, Himalayas, Jobicy, Remotive y Arbeitnow",
       skillsAria: "Oficios o habilidades principales",
       skillsPlaceholder: "Ej. Atención al público, Manicurista, Barrendero, TypeScript, React...",
       localAria: "País o ciudad local",

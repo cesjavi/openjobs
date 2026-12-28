@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, classifyManual, DEFAULT_PROFILE, canonicalUrl, identityKeys, manualJobUrl } from "@/lib/rules";
+import { extractTalentJobs, resolveTalentTarget } from "@/lib/sources/talent";
 import type { CandidateJob, SearchProfile } from "@/lib/types";
 
 const makeJob = (overrides: Partial<CandidateJob> = {}): CandidateJob => ({
@@ -158,5 +159,16 @@ describe("IT configurable rules", () => {
     );
     expect(sallyJob).not.toBeNull();
     expect(sallyJob!.category).toBe("belleza");
+  });
+
+  it("extracts Talent.com RSC jobs and resolves local country hosts", () => {
+    expect(resolveTalentTarget({ ...DEFAULT_PROFILE, localCountry: "Buenos Aires" }).host).toBe("ar.talent.com");
+    expect(resolveTalentTarget({ ...DEFAULT_PROFILE, localCountry: "Madrid" }).host).toBe("es.talent.com");
+    expect(resolveTalentTarget({ ...DEFAULT_PROFILE, localCountry: "CDMX" }).host).toBe("mx.talent.com");
+
+    const rscSnippet = String.raw`self.__next_f.push([1,"[\"$\",\"$L2d\",null,{\"jobs\":[{\"id\":\"534434827088693222\",\"source_title\":\"Manicura Lashista Depiladora\",\"source_location\":\"Almagro . CABA, Argentina\",\"enrich_company_name\":\"Consalida\",\"enrich_geo_region1\":\"Buenos Aires\",\"source_jobdesc_text\":\"SPA urbano en Almagro\"}]}]"])`;
+    const extracted = extractTalentJobs(rscSnippet);
+    expect(extracted).toHaveLength(1);
+    expect((extracted[0] as { source_title: string }).source_title).toBe("Manicura Lashista Depiladora");
   });
 });

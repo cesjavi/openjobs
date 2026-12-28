@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { q } from "./db";
 import { fetchJooble } from "./sources/jooble";
 import { fetchGoogleJobs } from "./sources/google-jobs";
+import { fetchTalent } from "./sources/talent";
+import { fetchGetOnBoard } from "./sources/getonbrd";
 import { fetchHimalayas } from "./sources/himalayas";
 import { fetchJobicy } from "./sources/jobicy";
 import { fetchRemotive } from "./sources/remotive";
@@ -38,6 +40,8 @@ export async function runSearchForUser(userId: string, scheduled: boolean) {
     const tasks: Promise<SourceResult>[] = [];
     if (sources.includes("google")) tasks.push(fetchGoogleJobs(deadline - 45000, settings));
     if (sources.includes("jooble")) tasks.push(fetchJooble(deadline - 45000, settings));
+    if (sources.includes("talent")) tasks.push(fetchTalent(deadline - 45000, settings));
+    if (sources.includes("getonbrd")) tasks.push(fetchGetOnBoard(deadline - 45000, settings));
     if (sources.includes("himalayas")) tasks.push(fetchHimalayas(deadline - 45000, settings));
     if (sources.includes("jobicy")) tasks.push(fetchJobicy(deadline - 45000, settings));
     if (sources.includes("remotive")) tasks.push(fetchRemotive(deadline - 45000, settings));
@@ -118,7 +122,13 @@ export async function runPublicSearch(profile: SearchProfile) {
   }
   // Generous deadline (55s) so public sources can respond reliably.
   const deadline = Date.now() + 55000;
-  const active: ("himalayas" | "jobicy" | "remotive" | "arbeitnow" | "jooble" | "google")[] = [];
+  const active: ("talent" | "getonbrd" | "himalayas" | "jobicy" | "remotive" | "arbeitnow" | "jooble" | "google")[] = [];
+  if (process.env.TALENT_ENABLED !== "false" && (profile.localCountry.trim() || profile.latam || profile.europe || profile.usCanada)) {
+    active.push("talent");
+  }
+  if (process.env.GETONBRD_ENABLED !== "false" && (profile.latam || profile.remote || profile.localCountry.trim())) {
+    active.push("getonbrd");
+  }
   if (process.env.HIMALAYAS_ENABLED !== "false") active.push("himalayas");
   if (process.env.JOBICY_ENABLED !== "false" && profile.remote) active.push("jobicy");
   if (process.env.REMOTIVE_ENABLED !== "false" && profile.remote) active.push("remotive");
@@ -128,6 +138,8 @@ export async function runPublicSearch(profile: SearchProfile) {
 
   const source = emptyResult();
   const tasks: Promise<SourceResult>[] = [];
+  if (active.includes("talent")) tasks.push(fetchTalent(deadline, profile));
+  if (active.includes("getonbrd")) tasks.push(fetchGetOnBoard(deadline, profile));
   if (active.includes("himalayas")) tasks.push(fetchHimalayas(deadline, profile));
   if (active.includes("jobicy")) tasks.push(fetchJobicy(deadline, profile));
   if (active.includes("remotive")) tasks.push(fetchRemotive(deadline, profile));
