@@ -171,4 +171,53 @@ describe("IT configurable rules", () => {
     expect(extracted).toHaveLength(1);
     expect((extracted[0] as { source_title: string }).source_title).toBe("Manicura Lashista Depiladora");
   });
+
+  it("matches multi-word job descriptions, gender stems, and Argentine zones/neighborhoods", () => {
+    const descProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      primarySkills: ["vendedor de ropa"],
+      localCountry: "Palermo"
+    };
+    const vendedora = classify(
+      makeJob({
+        source: "Talent.com",
+        title: "Vendedora Local de Indumentaria",
+        location: "CABA, Buenos Aires, Argentina",
+        description: "Atención al público y ventas en local de ropa en Palermo.",
+        salary: "",
+        localHint: true
+      }),
+      descProfile
+    );
+    expect(vendedora).not.toBeNull();
+    expect(vendedora!.area).toBe("Local");
+    expect(vendedora!.category).toBe("atencion");
+
+    const zonaOesteProfile: SearchProfile = {
+      ...DEFAULT_PROFILE,
+      primarySkills: ["cajero"],
+      localCountry: "Zona Oeste"
+    };
+    const cajeraMoron = classify(
+      makeJob({
+        source: "Talent.com",
+        title: "Cajera para Supermercado",
+        location: "Morón, Buenos Aires, Argentina",
+        description: "Manejo de caja y atención en sucursal Morón.",
+        salary: "",
+        localHint: true
+      }),
+      zonaOesteProfile
+    );
+    expect(cajeraMoron).not.toBeNull();
+    expect(cajeraMoron!.area).toBe("Local");
+
+    const palermoTarget = resolveTalentTarget({ ...DEFAULT_PROFILE, localCountry: "Palermo" });
+    expect(palermoTarget.host).toBe("ar.talent.com");
+    expect(palermoTarget.broadLocation).toBe("Buenos Aires");
+
+    const quilmesTarget = resolveTalentTarget({ ...DEFAULT_PROFILE, localCountry: "Quilmes" });
+    expect(quilmesTarget.host).toBe("ar.talent.com");
+    expect(quilmesTarget.broadLocation).toBe("Buenos Aires");
+  });
 });

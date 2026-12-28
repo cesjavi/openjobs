@@ -1,37 +1,40 @@
 import "server-only";
 import { z } from "zod";
-import { canonicalUrl, normalize, plain } from "../rules";
+import { canonicalUrl, extractQueryTokens, normalize, plain } from "../rules";
 import { rateLimit } from "../store";
 import type { SearchProfile } from "../types";
 import { emptyResult, today, type SourceResult } from "./common";
 
-const COUNTRY_HOSTS: [RegExp, { host: string; countryLabel: string; lang: "es" | "en" | "other" }][] = [
-  [/\b(argentina|buenos aires|caba|cordoba|rosario|mendoza|la plata|mar del plata|tucuman|salta|neuquen|santa fe)\b/, { host: "ar.talent.com", countryLabel: "Argentina", lang: "es" }],
-  [/\b(espana|spain|madrid|barcelona|valencia|sevilla|malaga|bilbao|zaragoza)\b/, { host: "es.talent.com", countryLabel: "Spain", lang: "es" }],
-  [/\b(mexico|cdmx|ciudad de mexico|guadalajara|monterrey|puebla|tijuana|cancun)\b/, { host: "mx.talent.com", countryLabel: "Mexico", lang: "es" }],
-  [/\b(chile|santiago|valparaiso|concepcion|vina del mar)\b/, { host: "cl.talent.com", countryLabel: "Chile", lang: "es" }],
-  [/\b(peru|lima|arequipa|trujillo|cusco)\b/, { host: "pe.talent.com", countryLabel: "Peru", lang: "es" }],
-  [/\b(uruguay|montevideo|punta del este|canelones)\b/, { host: "uy.talent.com", countryLabel: "Uruguay", lang: "es" }],
-  [/\b(brasil|brazil|sao paulo|rio de janeiro|curitiba|belo horizonte)\b/, { host: "br.talent.com", countryLabel: "Brazil", lang: "other" }],
-  [/\b(uk|united kingdom|reino unido|london|londres|manchester|birmingham)\b/, { host: "uk.talent.com", countryLabel: "United Kingdom", lang: "en" }],
-  [/\b(canada|toronto|vancouver|montreal|calgary|ottawa)\b/, { host: "ca.talent.com", countryLabel: "Canada", lang: "en" }],
-  [/\b(usa|united states|estados unidos|eeuu|new york|miami|austin|los angeles|chicago|san francisco|texas|california|florida)\b/, { host: "www.talent.com", countryLabel: "United States", lang: "en" }],
-  [/\b(germany|alemania|deutschland|berlin|munich|hamburg|frankfurt)\b/, { host: "de.talent.com", countryLabel: "Germany", lang: "other" }],
-  [/\b(france|francia|paris|lyon|marseille)\b/, { host: "fr.talent.com", countryLabel: "France", lang: "other" }],
-  [/\b(italy|italia|milan|milano|roma|rome|turin)\b/, { host: "it.talent.com", countryLabel: "Italy", lang: "other" }],
-  [/\b(portugal|lisboa|lisbon|porto)\b/, { host: "pt.talent.com", countryLabel: "Portugal", lang: "other" }],
-  [/\b(ecuador|quito|guayaquil)\b/, { host: "ec.talent.com", countryLabel: "Ecuador", lang: "es" }],
-  [/\b(costa rica|san jose)\b/, { host: "cr.talent.com", countryLabel: "Costa Rica", lang: "es" }],
-  [/\b(netherlands|holanda|paises bajos|amsterdam|rotterdam)\b/, { host: "nl.talent.com", countryLabel: "Netherlands", lang: "other" }],
-  [/\b(ireland|irlanda|dublin)\b/, { host: "ie.talent.com", countryLabel: "Ireland", lang: "en" }],
-  [/\b(australia|sydney|melbourne)\b/, { host: "au.talent.com", countryLabel: "Australia", lang: "en" }]
+const COUNTRY_HOSTS: [RegExp, { host: string; countryLabel: string; broadLocation: string; lang: "es" | "en" | "other" }][] = [
+  [/\b(caba|capital federal|palermo|belgrano|recoleta|almagro|caballito|flores|microcentro|san telmo|puerto madero|villa urquiza|villa devoto|villa crespo|colegiales|nunez|retiro|balvanera|boedo|barracas|liniers|mataderos|saavedra|chacarita|once|zona oeste|zona norte|zona sur|gba|amba|quilmes|avellaneda|lanus|lomas de zamora|moron|ramos mejia|ituzaingo|merlo|castelar|haedo|san justo|la matanza|tres de febrero|caseros|hurlingham|moreno|vicente lopez|san isidro|tigre|olivos|martinez|pilar|san fernando|escobar|san martin|berazategui|florencio varela|almirante brown|banfield|temperley|ezeiza|monte grande|bernal)\b/, { host: "ar.talent.com", countryLabel: "Argentina", broadLocation: "Buenos Aires", lang: "es" }],
+  [/\b(argentina|buenos aires|cordoba|rosario|mendoza|la plata|mar del plata|bahia blanca|tucuman|salta|neuquen|santa fe|bariloche|resistencia|corrientes|posadas|parana|san juan|san luis|jujuy|formosa|chaco|misiones|entre rios|chubut|rio negro|ushuaia|comodoro)\b/, { host: "ar.talent.com", countryLabel: "Argentina", broadLocation: "Argentina", lang: "es" }],
+  [/\b(espana|spain|madrid|barcelona|valencia|sevilla|malaga|bilbao|zaragoza|alicante|murcia|granada)\b/, { host: "es.talent.com", countryLabel: "Spain", broadLocation: "Spain", lang: "es" }],
+  [/\b(mexico|cdmx|ciudad de mexico|guadalajara|monterrey|puebla|tijuana|cancun|queretaro|merida)\b/, { host: "mx.talent.com", countryLabel: "Mexico", broadLocation: "Mexico", lang: "es" }],
+  [/\b(chile|santiago|valparaiso|concepcion|vina del mar|antofagasta)\b/, { host: "cl.talent.com", countryLabel: "Chile", broadLocation: "Chile", lang: "es" }],
+  [/\b(peru|lima|arequipa|trujillo|cusco)\b/, { host: "pe.talent.com", countryLabel: "Peru", broadLocation: "Peru", lang: "es" }],
+  [/\b(uruguay|montevideo|punta del este|canelones|maldonado)\b/, { host: "uy.talent.com", countryLabel: "Uruguay", broadLocation: "Uruguay", lang: "es" }],
+  [/\b(brasil|brazil|sao paulo|rio de janeiro|curitiba|belo horizonte|porto alegre|brasilia)\b/, { host: "br.talent.com", countryLabel: "Brazil", broadLocation: "Brazil", lang: "other" }],
+  [/\b(uk|united kingdom|reino unido|london|londres|manchester|birmingham|edinburgh)\b/, { host: "uk.talent.com", countryLabel: "United Kingdom", broadLocation: "United Kingdom", lang: "en" }],
+  [/\b(canada|toronto|vancouver|montreal|calgary|ottawa)\b/, { host: "ca.talent.com", countryLabel: "Canada", broadLocation: "Canada", lang: "en" }],
+  [/\b(usa|united states|estados unidos|eeuu|new york|miami|austin|los angeles|chicago|san francisco|texas|california|florida)\b/, { host: "www.talent.com", countryLabel: "United States", broadLocation: "United States", lang: "en" }],
+  [/\b(germany|alemania|deutschland|berlin|munich|hamburg|frankfurt)\b/, { host: "de.talent.com", countryLabel: "Germany", broadLocation: "Germany", lang: "other" }],
+  [/\b(france|francia|paris|lyon|marseille)\b/, { host: "fr.talent.com", countryLabel: "France", broadLocation: "France", lang: "other" }],
+  [/\b(italy|italia|milan|milano|roma|rome|turin)\b/, { host: "it.talent.com", countryLabel: "Italy", broadLocation: "Italy", lang: "other" }],
+  [/\b(portugal|lisboa|lisbon|porto)\b/, { host: "pt.talent.com", countryLabel: "Portugal", broadLocation: "Portugal", lang: "other" }],
+  [/\b(ecuador|quito|guayaquil)\b/, { host: "ec.talent.com", countryLabel: "Ecuador", broadLocation: "Ecuador", lang: "es" }],
+  [/\b(costa rica|san jose)\b/, { host: "cr.talent.com", countryLabel: "Costa Rica", broadLocation: "Costa Rica", lang: "es" }],
+  [/\b(netherlands|holanda|paises bajos|amsterdam|rotterdam)\b/, { host: "nl.talent.com", countryLabel: "Netherlands", broadLocation: "Netherlands", lang: "other" }],
+  [/\b(ireland|irlanda|dublin)\b/, { host: "ie.talent.com", countryLabel: "Ireland", broadLocation: "Ireland", lang: "en" }],
+  [/\b(australia|sydney|melbourne)\b/, { host: "au.talent.com", countryLabel: "Australia", broadLocation: "Australia", lang: "en" }]
 ];
 
 const LOCAL_QUERY_EXPANSIONS: [RegExp, string[]][] = [
   [/\b(barrendero|barrendera|street sweeper)\b/, ["limpieza", "mantenimiento"]],
   [/\b(manicurista|nail technician)\b/, ["manicura", "estetica", "peluqueria"]],
   [/\b(atencion al publico)\b/, ["atencion al publico", "vendedor", "cajero"]],
-  [/\b(repartidor)\b/, ["repartidor", "chofer", "deposito"]]
+  [/\b(repartidor|repartidora)\b/, ["repartidor", "chofer", "deposito"]],
+  [/\b(panadero|panadera|pastelero|pastelera)\b/, ["panaderia", "cocina", "gastronomia"]],
+  [/\b(ninera|cuidado de ninos|babysitter)\b/, ["ninera", "cuidadora", "acompanante"]]
 ];
 
 const talentJobSchema = z.object({
@@ -53,22 +56,22 @@ const talentJobSchema = z.object({
   system_date_found: z.string().optional().nullable()
 });
 
-export function resolveTalentTarget(profile: SearchProfile): { host: string; locationParam: string; countryLabel: string } {
+export function resolveTalentTarget(profile: SearchProfile): { host: string; locationParam: string; broadLocation: string; countryLabel: string } {
   const rawLocal = profile.localCountry.trim();
   if (rawLocal) {
     const norm = normalize(rawLocal);
     for (const [pattern, target] of COUNTRY_HOSTS) {
       if (pattern.test(norm)) {
-        return { host: target.host, locationParam: rawLocal, countryLabel: target.countryLabel };
+        return { host: target.host, locationParam: rawLocal, broadLocation: target.broadLocation, countryLabel: target.countryLabel };
       }
     }
-    if (profile.latam) return { host: "ar.talent.com", locationParam: rawLocal, countryLabel: rawLocal };
-    if (profile.europe) return { host: "es.talent.com", locationParam: rawLocal, countryLabel: rawLocal };
-    return { host: "www.talent.com", locationParam: rawLocal, countryLabel: rawLocal };
+    if (profile.latam) return { host: "ar.talent.com", locationParam: rawLocal, broadLocation: "Argentina", countryLabel: "Argentina" };
+    if (profile.europe) return { host: "es.talent.com", locationParam: rawLocal, broadLocation: "Spain", countryLabel: "Spain" };
+    return { host: "www.talent.com", locationParam: rawLocal, broadLocation: "United States", countryLabel: "United States" };
   }
-  if (profile.latam) return { host: "ar.talent.com", locationParam: "Argentina", countryLabel: "Argentina" };
-  if (profile.europe) return { host: "es.talent.com", locationParam: "Spain", countryLabel: "Spain" };
-  return { host: "www.talent.com", locationParam: "United States", countryLabel: "United States" };
+  if (profile.latam) return { host: "ar.talent.com", locationParam: "Argentina", broadLocation: "Argentina", countryLabel: "Argentina" };
+  if (profile.europe) return { host: "es.talent.com", locationParam: "Spain", broadLocation: "Spain", countryLabel: "Spain" };
+  return { host: "www.talent.com", locationParam: "United States", broadLocation: "United States", countryLabel: "United States" };
 }
 
 export function talentQueries(profile: SearchProfile): string[] {
@@ -84,7 +87,15 @@ export function talentQueries(profile: SearchProfile): string[] {
         added = true;
       }
     }
-    if (!added) expanded.push(s);
+    if (!added) {
+      // If user typed a long sentence/description (4+ words), distill meaningful keywords
+      const tokens = extractQueryTokens(s);
+      if (s.split(/\s+/).length >= 4 && tokens.length >= 2) {
+        expanded.push(tokens.slice(0, 2).join(" "));
+      } else {
+        expanded.push(s);
+      }
+    }
   }
   return [...new Set(expanded)].slice(0, 3);
 }
@@ -208,6 +219,22 @@ function formatSalary(j: z.infer<typeof talentJobSchema>): string {
   return [cur, range].filter(Boolean).join(" ");
 }
 
+async function queryTalentPage(host: string, q: string, loc: string): Promise<{ ok: boolean; status: number; jobs: unknown[] }> {
+  const params = new URLSearchParams({ k: q, l: loc });
+  const response = await fetch(`https://${host}/jobs?${params.toString()}`, {
+    headers: {
+      "User-Agent": "OpenJobs/1.0",
+      Accept: "text/html,application/xhtml+xml"
+    },
+    cache: "no-store",
+    redirect: "follow",
+    signal: AbortSignal.timeout(18000)
+  });
+  if (!response.ok) return { ok: false, status: response.status, jobs: [] };
+  const html = await response.text();
+  return { ok: true, status: response.status, jobs: extractTalentJobs(html) };
+}
+
 export async function fetchTalent(deadline: number, profile: SearchProfile): Promise<SourceResult> {
   const r = emptyResult();
   const target = resolveTalentTarget(profile);
@@ -219,30 +246,34 @@ export async function fetchTalent(deadline: number, profile: SearchProfile): Pro
       r.truncated = true;
       return r;
     }
-    if (!(await rateLimit(`talent:${today()}`, 60, 86400))) {
+    if (!(await rateLimit(`talent:${today()}`, 120, 86400))) {
       r.errors.push("Daily limit for Talent.com reached.");
       r.truncated = true;
       return r;
     }
     r.requests++;
     try {
-      const params = new URLSearchParams({ k: q, l: target.locationParam });
-      const response = await fetch(`https://${target.host}/jobs?${params.toString()}`, {
-        headers: {
-          "User-Agent": "OpenJobs/1.0",
-          Accept: "text/html,application/xhtml+xml"
-        },
-        cache: "no-store",
-        redirect: "follow",
-        signal: AbortSignal.timeout(18000)
-      });
-      if (!response.ok) {
-        r.errors.push(`Talent.com: HTTP ${response.status} for "${q}".`);
+      let page = await queryTalentPage(target.host, q, target.locationParam);
+      if (!page.ok) {
+        r.errors.push(`Talent.com: HTTP ${page.status} for "${q}".`);
         continue;
       }
-      const html = await response.text();
-      const rawJobs = extractTalentJobs(html);
-      for (const raw of rawJobs.slice(0, 25)) {
+      // If a narrow neighborhood/city returned 0 jobs, retry with the broader province/country so the user sees nearby local jobs.
+      if (!page.jobs.length && normalize(target.locationParam) !== normalize(target.broadLocation) && Date.now() < deadline - 14000) {
+        r.requests++;
+        const broader = await queryTalentPage(target.host, q, target.broadLocation);
+        if (broader.ok && broader.jobs.length) page = broader;
+      }
+      // If a multi-word description still returned 0 jobs, retry with the first meaningful keyword.
+      if (!page.jobs.length && Date.now() < deadline - 14000) {
+        const tokens = extractQueryTokens(q);
+        if (tokens.length > 1) {
+          r.requests++;
+          const simpler = await queryTalentPage(target.host, tokens[0], target.broadLocation);
+          if (simpler.ok && simpler.jobs.length) page = simpler;
+        }
+      }
+      for (const raw of page.jobs.slice(0, 25)) {
         const parsed = talentJobSchema.safeParse(raw);
         if (!parsed.success) continue;
         const j = parsed.data;
@@ -270,7 +301,8 @@ export async function fetchTalent(deadline: number, profile: SearchProfile): Pro
           salary: formatSalary(j),
           publishedAt: j.system_date_found && Number.isFinite(Date.parse(j.system_date_found))
             ? new Date(j.system_date_found).toISOString()
-            : null
+            : null,
+          localHint: true
         });
       }
     } catch {

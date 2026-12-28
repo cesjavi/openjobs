@@ -185,12 +185,34 @@ function inferManualArea(location: string, localCountry = ""): Area {
   return "Local";
 }
 
+function normalizeClient(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+const CLIENT_ZONE_ALIASES: [RegExp, string[]][] = [
+  [/\b(caba|capital federal|ciudad autonoma de buenos aires|palermo|belgrano|recoleta|almagro|caballito|flores|microcentro|san telmo|puerto madero|villa urquiza|villa devoto|villa crespo|colegiales|nunez|retiro|balvanera|boedo|barracas|liniers|mataderos|saavedra|chacarita|once)\b/, ["caba", "capital federal", "ciudad autonoma de buenos aires", "buenos aires"]],
+  [/\b(zona oeste|moron|ramos mejia|ituzaingo|merlo|castelar|haedo|san justo|la matanza|tres de febrero|caseros|hurlingham|moreno)\b/, ["zona oeste", "moron", "ramos mejia", "ituzaingo", "merlo", "castelar", "haedo", "san justo", "la matanza", "tres de febrero", "hurlingham", "moreno", "buenos aires"]],
+  [/\b(zona norte|vicente lopez|san isidro|tigre|olivos|martinez|pilar|san fernando|escobar|san martin)\b/, ["zona norte", "vicente lopez", "san isidro", "tigre", "olivos", "martinez", "pilar", "san fernando", "escobar", "san martin", "buenos aires"]],
+  [/\b(zona sur|quilmes|avellaneda|lanus|lomas de zamora|berazategui|florencio varela|almirante brown|banfield|temperley|ezeiza|bernal)\b/, ["zona sur", "quilmes", "avellaneda", "lanus", "lomas de zamora", "berazategui", "florencio varela", "almirante brown", "banfield", "temperley", "ezeiza", "bernal", "buenos aires"]]
+];
+
 function matchesLocalRegion(j: Job, localCountry: string): boolean {
   if (j.area === "Local") return true;
-  const norm = localCountry.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const norm = normalizeClient(localCountry.trim());
   if (!norm) return false;
-  const text = `${j.location} ${j.title}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return text.includes(norm);
+  const text = normalizeClient(`${j.location} ${j.title} ${j.description}`);
+  if (text.includes(norm)) return true;
+  for (const [pattern, aliases] of CLIENT_ZONE_ALIASES) {
+    if (pattern.test(norm) && aliases.some(a => text.includes(a))) return true;
+  }
+  return false;
+}
+
+function matchesFilterQuery(j: Job, rawQuery: string, categoryLabel: string): boolean {
+  const tokens = normalizeClient(rawQuery).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
+  const haystack = normalizeClient(`${j.title} ${j.company} ${j.location} ${j.description} ${categoryLabel} ${j.source}`);
+  return tokens.every(tok => haystack.includes(tok));
 }
 
 function inferManualPay(salary: string, description: string): Job["pay"] {
@@ -407,6 +429,7 @@ export default function Dashboard() {
           const guest = data || loadGuestData();
           setData(guest);
           setQuickSkills(guest.settings.primarySkills.join(", "));
+          setQuickLocal(guest.settings.localCountry || "");
           setShowAuth(false);
         }}
       />
@@ -416,7 +439,6 @@ export default function Dashboard() {
   const saved = data.jobs.filter(j => j.status === "guardada").length;
   const fresh = data.jobs.filter(j => j.status === "nueva").length;
   const sent = data.deliveries.filter(d => d.kind === "application" && d.state === "sent").length;
-  const searchLocale = locale === "es" ? "es" : "en";
   const filtered = data.jobs.filter(
     j =>
       j.status !== "descartada" &&
@@ -424,7 +446,7 @@ export default function Dashboard() {
       (category === "todas" || j.category === category) &&
       (zone === "todas" || (zone === "Local" ? matchesLocalRegion(j, data.settings.localCountry) : j.area === zone)) &&
       (!hardOnly || j.pay === "usd_eur") &&
-      `${j.title} ${j.company} ${j.location}`.toLocaleLowerCase(searchLocale).includes(query.toLocaleLowerCase(searchLocale))
+      matchesFilterQuery(j, query, t.categories[j.category])
   );
   const latest = data.runs[0];
   const firstName = data.settings.name.split(" ")[0] || t.pageHead.greetingFallback;
@@ -552,7 +574,12 @@ export default function Dashboard() {
                 onClick={() => {
                   if (data.demo) {
                     const skills = parseTags(quickSkills);
-                    const next = { ...data.settings, primarySkills: skills, localCountry: quickLocal.trim().slice(0, 80) };
+                    const next: Settings = {
+                      ...data.settings,
+                      primarySkills: skills,
+                      categories: [...CATEGORIES],
+                      localCountry: quickLocal.trim().slice(0, 80)
+                    };
                     saveGuestSettings(next);
                     runGuestSearch(next);
                   } else {
@@ -623,6 +650,7 @@ export default function Dashboard() {
                     const next: Settings = {
                       ...data.settings,
                       primarySkills: parseTags(quickSkills),
+                      categories: [...CATEGORIES],
                       localCountry: quickLocal.trim().slice(0, 80)
                     };
                     saveGuestSettings(next);

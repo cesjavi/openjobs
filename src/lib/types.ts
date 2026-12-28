@@ -74,6 +74,7 @@ export interface CandidateJob {
   salary: string;
   publishedAt?: string | null;
   categoryHint?: Category;
+  localHint?: boolean;
 }
 
 export interface SearchProfile {

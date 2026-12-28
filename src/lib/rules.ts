@@ -69,12 +69,70 @@ function escapeRegExp(s: string) {
 }
 
 const SKILL_SYNONYMS: [RegExp, string[]][] = [
-  [/\b(manicurista|manicura|nail technician|nails?|peluqueria|peluquero|barbero|barberia|estetica|esteticista|cosmetologa?)\b/, ["beauty", "salon", "cosmetology", "hair", "spa", "stylist", "esthetician", "wellness", "colorist", "manicura", "lashista", "depiladora", "depilacion", "pestanas", "cejas", "estetica", "peluqueria", "belleza"]],
-  [/\b(barrendero|barrendera|street sweeper|limpieza|maestranza|mantenimiento|electricista|plomero|carpintero|albanil|mecanico|jardinero)\b/, ["maintenance", "cleaning", "cleaner", "facility", "facilities", "janitor", "housekeeping", "technician", "handyman", "mechanic", "electrician", "plumber", "limpieza", "maestranza", "mantenimiento", "higiene", "operario", "mucama"]],
-  [/\b(atencion al publico|atencion al cliente|ventas|cajero|cajera|recepcion|recepcionista|mozo|camarero|mostrador|gastronomia)\b/, ["customer service", "customer support", "sales", "retail", "receptionist", "hospitality", "support specialist", "cashier", "client services", "atencion al cliente", "atencion al publico", "vendedor", "vendedora", "cajero", "cajera", "recepcionista", "mostrador", "comercial"]],
-  [/\b(chofer|repartidor|deposito|cadete|fletero|autoelevador|logistica|operario)\b/, ["driver", "delivery", "warehouse", "logistics", "supply chain", "dispatch", "courier", "fleet", "inventory", "chofer", "repartidor", "deposito", "logistica", "operario", "conductor"]],
-  [/\b(administrativo|administrativa|secretaria|facturacion|contable|enfermeria|enfermero|cuidador|docente|maestro|profesor)\b/, ["admin", "administrative", "office assistant", "receptionist", "accounting", "nurse", "nursing", "healthcare", "caregiver", "teacher", "tutor", "education", "administrativo", "administrativa", "recepcionista", "contable", "enfermero", "enfermera", "docente"]]
+  [/\b(manicurista|manicura|nail technician|nails?|peluqueria|peluquero|peluquera|barbero|barberia|estetica|esteticista|cosmetologa?)\b/, ["beauty", "salon", "cosmetology", "hair", "spa", "stylist", "esthetician", "wellness", "colorist", "manicura", "lashista", "depiladora", "depilacion", "pestanas", "cejas", "estetica", "peluqueria", "belleza"]],
+  [/\b(barrendero|barrendera|street sweeper|limpieza|limpiador|limpiadora|maestranza|mantenimiento|electricista|plomero|carpintero|albanil|mecanico|jardinero|mucama|mucamo)\b/, ["maintenance", "cleaning", "cleaner", "facility", "facilities", "janitor", "housekeeping", "technician", "handyman", "mechanic", "electrician", "plumber", "limpieza", "maestranza", "mantenimiento", "higiene", "operario", "mucama", "mucamo"]],
+  [/\b(atencion al publico|atencion al cliente|ventas|vendedor|vendedora|cajero|cajera|recepcion|recepcionista|mozo|camarero|camarera|mostrador|gastronomia|cocina|cocinero|cocinera|panadero|panaderia|barista|ropa|indumentaria|kiosco|local)\b/, ["customer service", "customer support", "sales", "retail", "receptionist", "hospitality", "support specialist", "cashier", "client services", "atencion al cliente", "atencion al publico", "vendedor", "vendedora", "ventas", "cajero", "cajera", "recepcionista", "mostrador", "comercial", "dependiente", "cocina", "cocinero", "gastronomia", "panaderia"]],
+  [/\b(chofer|repartidor|repartidora|deposito|cadete|fletero|autoelevador|logistica|operario|operaria|camion|moto)\b/, ["driver", "delivery", "warehouse", "logistics", "supply chain", "dispatch", "courier", "fleet", "inventory", "chofer", "repartidor", "deposito", "logistica", "operario", "conductor"]],
+  [/\b(administrativo|administrativa|secretaria|secretario|facturacion|contable|enfermeria|enfermero|enfermera|cuidador|cuidadora|docente|maestro|maestra|profesor|profesora|ninera)\b/, ["admin", "administrative", "office assistant", "receptionist", "accounting", "nurse", "nursing", "healthcare", "caregiver", "teacher", "tutor", "education", "administrativo", "administrativa", "recepcionista", "contable", "enfermero", "enfermera", "docente"]]
 ];
+
+const STOP_WORDS = new Set([
+  "de", "del", "la", "el", "los", "las", "en", "para", "con", "por", "un", "una", "unos", "unas",
+  "y", "o", "a", "al", "se", "su", "sin", "sobre", "entre", "como", "mas", "muy",
+  "busco", "buscar", "trabajo", "trabajar", "empleo", "puesto", "vacante", "oferta", "experiencia",
+  "medio", "tiempo", "full", "part", "time", "turno", "manana", "tarde", "noche",
+  "the", "and", "or", "for", "with", "in", "on", "at", "of", "to", "a", "an", "job", "jobs", "work"
+]);
+
+export const ZONE_ALIASES: [RegExp, string[]][] = [
+  [/\b(caba|capital federal|ciudad autonoma de buenos aires|palermo|belgrano|recoleta|almagro|caballito|flores|microcentro|san telmo|puerto madero|villa urquiza|villa devoto|villa crespo|colegiales|nunez|retiro|balvanera|boedo|barracas|parque patricios|liniers|mataderos|saavedra|chacarita|constitucion|once)\b/, ["caba", "capital federal", "ciudad autonoma de buenos aires", "buenos aires"]],
+  [/\b(zona oeste|moron|ramos mejia|ituzaingo|merlo|castelar|haedo|san justo|la matanza|tres de febrero|caseros|ciudadela|hurlingham|moreno|paso del rey|el palomar|villa luzuriaga|lomas del mirador)\b/, ["zona oeste", "moron", "ramos mejia", "ituzaingo", "merlo", "castelar", "haedo", "san justo", "la matanza", "tres de febrero", "caseros", "hurlingham", "moreno", "buenos aires"]],
+  [/\b(zona norte|vicente lopez|san isidro|tigre|olivos|martinez|munro|florida|pilar|san fernando|escobar|san martin|beccar|nordelta|don torcuato|boulogne|villa ballester|garin|campana|zarate)\b/, ["zona norte", "vicente lopez", "san isidro", "tigre", "olivos", "martinez", "pilar", "san fernando", "escobar", "san martin", "buenos aires"]],
+  [/\b(zona sur|quilmes|avellaneda|lanus|lomas de zamora|berazategui|florencio varela|almirante brown|adrogue|banfield|temperley|ezeiza|montegrande|monte grande|bernal|wilde|sarandi|gerli|burzaco|esteban echeverria)\b/, ["zona sur", "quilmes", "avellaneda", "lanus", "lomas de zamora", "berazategui", "florencio varela", "almirante brown", "banfield", "temperley", "ezeiza", "bernal", "buenos aires"]],
+  [/\b(gba|gran buenos aires|amba|provincia de buenos aires|la plata|mar del plata|bahia blanca)\b/, ["buenos aires", "gba", "amba", "caba", "capital federal"]],
+  [/\b(cordoba|villa carlos paz|rio cuarto)\b/, ["cordoba", "argentina"]],
+  [/\b(rosario|santa fe|venado tuerto|rafaela)\b/, ["rosario", "santa fe", "argentina"]],
+  [/\b(mendoza|godoy cruz|guaymallen|lujan de cuyo)\b/, ["mendoza", "argentina"]],
+  [/\b(tucuman|san miguel de tucuman)\b/, ["tucuman", "argentina"]],
+  [/\b(cdmx|ciudad de mexico|df)\b/, ["cdmx", "ciudad de mexico", "mexico"]],
+  [/\b(madrid|barcelona|valencia|sevilla|malaga|bilbao|zaragoza)\b/, ["espana", "spain"]]
+];
+
+export function zoneTerms(rawLocal: string): { exact: string; related: string[] } {
+  const exact = normalize(rawLocal);
+  if (!exact) return { exact: "", related: [] };
+  const related = new Set<string>([exact]);
+  for (const [pattern, aliases] of ZONE_ALIASES) {
+    if (pattern.test(exact)) {
+      for (const a of aliases) related.add(a);
+    }
+  }
+  return { exact, related: [...related] };
+}
+
+export function extractQueryTokens(raw: string): string[] {
+  const norm = normalize(raw);
+  if (!norm) return [];
+  const words = norm.split(/\s+/).filter(w => w.length >= 2 && !STOP_WORDS.has(w));
+  return [...new Set(words)];
+}
+
+/**
+ * Stem-aware matcher for a single token or phrase:
+ * - Short tokens (<= 4 chars, e.g. "sql", "aws", "go", "c#", "qa", "ruby") require exact word boundary.
+ * - Longer natural-language words (>= 5 chars, e.g. "vendedor", "cajero", "cocinero", "panadero", "limpieza")
+ *   also match gender/plural/inflection variants (vendedora, cajera, cocinera, panaderia, electricistas).
+ */
+function skillRegex(raw: string): RegExp | null {
+  const cleaned = lowerText(raw).trim();
+  if (!cleaned) return null;
+  if (!cleaned.includes(" ") && cleaned.length >= 5 && /^[a-z]+$/.test(cleaned)) {
+    const stem = cleaned.replace(/(istas?|adoras?|adores?|erias?|eria|eros?|eras?|oras?|ores?|as|os|es|a|o)$/, "");
+    const base = stem.length >= 4 ? stem : cleaned;
+    return new RegExp(`(^|[^a-z0-9])${escapeRegExp(base)}[a-z]{0,5}(?![a-z0-9])`, "g");
+  }
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(cleaned)}(?![a-z0-9])`, "g");
+}
 
 export function expandSearchTerms(skills: string[]): string[] {
   const out: string[] = [];
@@ -83,6 +141,13 @@ export function expandSearchTerms(skills: string[]): string[] {
     if (!clean) continue;
     out.push(clean);
     const norm = normalize(clean);
+    // Also add meaningful individual tokens from multi-word job descriptions (e.g. "vendedor de ropa" -> "vendedor", "ropa")
+    const tokens = extractQueryTokens(clean);
+    if (tokens.length > 1) {
+      for (const tok of tokens) {
+        if (tok.length >= 3) out.push(tok);
+      }
+    }
     for (const [pattern, syns] of SKILL_SYNONYMS) {
       if (pattern.test(norm)) out.push(...syns);
     }
@@ -106,12 +171,6 @@ export function englishQueryTerms(skills: string[]): string[] {
     if (!matchedSyn) out.push(clean);
   }
   return [...new Set(out.filter(Boolean))];
-}
-
-function skillRegex(raw: string): RegExp | null {
-  const cleaned = lowerText(raw).trim();
-  if (!cleaned) return null;
-  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(cleaned)}(?![a-z0-9])`, "g");
 }
 
 function countSkill(textLower: string, skill: string): number {
@@ -239,15 +298,19 @@ export function categorize(title: string, description: string, profile: SearchPr
   return detectCategory(title, body, profile.categories, categoryHint);
 }
 
-export function searchArea(j: Pick<CandidateJob, "title" | "location" | "description">, profile: SearchProfile = DEFAULT_PROFILE): Area | null {
+export function searchArea(
+  j: Pick<CandidateJob, "title" | "location" | "description" | "localHint">,
+  profile: SearchProfile = DEFAULT_PROFILE
+): Area | null {
   const loc = normalize(j.location);
   const title = normalize(j.title);
   const text = normalize(plain(j.description));
   const hybrid = HYBRID.test(loc) || HYBRID.test(title);
   const remote = !hybrid && (REMOTE_LOC.test(loc) || REMOTE_LOC.test(title) || (REMOTE_TEXT.test(text) && !HYBRID.test(text)));
 
-  const local = normalize(profile.localCountry || "");
-  if (local && (loc.includes(local) || title.includes(local))) return "Local";
+  const { exact, related } = zoneTerms(profile.localCountry || "");
+  if (exact && related.some(term => loc.includes(term) || title.includes(term))) return "Local";
+  if (j.localHint && exact && !remote) return "Local";
   if (remote && profile.remote) return "Remoto";
   if (EUROPE.test(loc) && profile.europe) return "Europa";
   if (LATAM.test(loc) && profile.latam) return "Latinoamérica";
@@ -265,7 +328,20 @@ export function classify(
   j: CandidateJob,
   profile: SearchProfile = DEFAULT_PROFILE
 ): { category: Category; pay: Pay; score: number; warnings: string[]; area: Area } | null {
-  const category = categorize(j.title, j.description, profile, j.categoryHint);
+  let category = categorize(j.title, j.description, profile, j.categoryHint);
+  // If a local query source (Talent.com) already matched the user's search query and all categories are open (or "otros" is enabled),
+  // keep the listing even when the posting uses different phrasing than the user's description.
+  if (!category && j.localHint && profile.categories.includes("otros")) {
+    const t = normalize(j.title);
+    const tl = lowerText(j.title);
+    const excluded = profile.excludeKeywords.some(ex => countSkill(tl, ex) > 0);
+    const seniorityBlocked =
+      ((profile.seniority === "senior" || profile.seniority === "lead") && JUNIOR.test(t)) ||
+      (profile.seniority === "mid" && INTERN.test(t));
+    if (!excluded && !seniorityBlocked) {
+      category = detectCategory(j.title, plain(j.description), profile.categories, j.categoryHint) || "otros";
+    }
+  }
   if (!category) return null;
   const area = searchArea(j, profile);
   if (!area) return null;
@@ -307,6 +383,12 @@ function scoreAndWarn(
     area === "Local" ? 60 :
     area === "Remoto" ? 50 :
     area === "Europa" || area === "Latinoamérica" ? 35 : 30;
+
+  // Boost exact zone/city matches above broader province/country matches
+  const { exact: exactZone } = zoneTerms(profile.localCountry || "");
+  if (area === "Local" && exactZone) {
+    if (loc.includes(exactZone) || title.includes(exactZone)) score += 20;
+  }
 
   const primary = expandSearchTerms(profile.primarySkills);
   const primaryInTitle = primary.filter(s => countSkill(titleLower, s) > 0).length;

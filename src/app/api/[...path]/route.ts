@@ -69,7 +69,7 @@ async function route(req: Request, context: Context) {
 
   if (key === "public/search" && method === "POST") {
     const ip = process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
-    if (!memoryRateLimit(`pub-search:${hash(ip)}`, 12, 600)) {
+    if (!memoryRateLimit(`pub-search:${hash(ip)}`, 40, 600)) {
       throw new HttpError("Too many consecutive searches. Wait a few minutes or create an account.", 429);
     }
     const profile = await jsonInput(req, publicSearchSchema);
