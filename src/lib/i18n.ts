@@ -157,6 +157,8 @@ export interface Messages {
     subtitle: string;
     skillsAria: string;
     skillsPlaceholder: string;
+    localAria: string;
+    localPlaceholder: string;
     seniorityAria: string;
     submit: string;
   };
@@ -177,6 +179,10 @@ export interface Messages {
     searchPlaceholder: string;
     regionAria: string;
     allRegions: string;
+    localOption: (place: string) => string;
+    localBarLabel: string;
+    localBarPlaceholder: string;
+    localBarSave: string;
     hardCurrencyOnly: string;
     addOffer: string;
     emptyEyebrow: string;
@@ -235,7 +241,10 @@ export interface Messages {
   toast: {
     closeAria: string;
     guestFound: (n: number) => string;
+    guestFoundFallbackAll: (n: number, place: string) => string;
     guestNone: string;
+    localSaved: (place: string) => string;
+    localCleared: string;
     searchError: string;
     needAccount: string;
     actionError: string;
@@ -527,6 +536,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       subtitle: "Live search across Himalayas, Jobicy, Remotive, and Arbeitnow, or add any local job manually",
       skillsAria: "Primary roles or skills",
       skillsPlaceholder: "e.g. TypeScript, React, Manicurist, Street Sweeper, Customer Service...",
+      localAria: "Local country or city",
+      localPlaceholder: "Local city / country (e.g. Argentina, Madrid)",
       seniorityAria: "Seniority",
       submit: "Search jobs"
     },
@@ -547,6 +558,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       searchPlaceholder: "Role, company, or location",
       regionAria: "Filter by region",
       allRegions: "All regions",
+      localOption: place => (place ? `Local (${place})` : "Local"),
+      localBarLabel: "Your local region:",
+      localBarPlaceholder: "Define country or city (e.g. Argentina, Buenos Aires, Madrid)",
+      localBarSave: "Apply",
       hardCurrencyOnly: "Only jobs mentioning USD or EUR pay",
       addOffer: "Want to add a job (street sweeper, manicurist, customer service, LinkedIn, etc.)? Add it here",
       emptyEyebrow: "PERSONALIZED JOB PROFILE",
@@ -604,8 +619,14 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     toast: {
       closeAria: "Close message",
-      guestFound: n => `Found ${n} jobs matching your stack.`,
-      guestNone: "No matching jobs found. Try different technologies or regions.",
+      guestFound: n => `Found ${n} jobs matching your profile.`,
+      guestFoundFallbackAll: (n, place) =>
+        place
+          ? `Found ${n} jobs (none matched "${place}" yet — showing all regions).`
+          : `Found ${n} jobs (no local matches yet — showing all regions).`,
+      guestNone: "No matching jobs found. Try different roles, skills, or regions.",
+      localSaved: place => `Local region set to "${place}".`,
+      localCleared: "Local region cleared.",
       searchError: "Could not complete the search.",
       needAccount: "Create an account or sign in to save CVs, drafts, and applications in your account.",
       actionError: "Could not complete the action.",
@@ -895,6 +916,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       subtitle: "Consulta en vivo en Himalayas, Jobicy, Remotive y Arbeitnow, o agregá cualquier trabajo local",
       skillsAria: "Oficios o habilidades principales",
       skillsPlaceholder: "Ej. Atención al público, Manicurista, Barrendero, TypeScript, React...",
+      localAria: "País o ciudad local",
+      localPlaceholder: "País o ciudad local (ej. Argentina, Buenos Aires)",
       seniorityAria: "Experiencia",
       submit: "Buscar trabajos"
     },
@@ -915,6 +938,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       searchPlaceholder: "Puesto, empresa o ubicación",
       regionAria: "Filtrar por región",
       allRegions: "Todas las regiones",
+      localOption: place => (place ? `Local (${place})` : "Local"),
+      localBarLabel: "Tu región local:",
+      localBarPlaceholder: "Definí país o ciudad (ej. Argentina, Buenos Aires, Madrid)",
+      localBarSave: "Aplicar",
       hardCurrencyOnly: "Sólo ofertas que indican pago en USD o EUR",
       addOffer: "¿Querés cargar otro trabajo (barrendero, manicurista, atención al público, LinkedIn, etc.)? Agregalo acá",
       emptyEyebrow: "PERFIL LABORAL PERSONALIZADO",
@@ -972,8 +999,14 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     toast: {
       closeAria: "Cerrar mensaje",
-      guestFound: n => `Encontramos ${n} ofertas compatibles con tu stack.`,
-      guestNone: "No hubo ofertas compatibles. Probá con otras tecnologías o regiones.",
+      guestFound: n => `Encontramos ${n} ofertas compatibles con tu perfil.`,
+      guestFoundFallbackAll: (n, place) =>
+        place
+          ? `Encontramos ${n} ofertas (sin coincidencias locales en "${place}" por ahora; mostrando todas las regiones).`
+          : `Encontramos ${n} ofertas (sin resultados locales por ahora; mostrando todas las regiones).`,
+      guestNone: "No hubo ofertas compatibles. Probá con otros rubros, habilidades o regiones.",
+      localSaved: place => `Región local configurada en "${place}".`,
+      localCleared: "Se limpió la región local.",
       searchError: "No se pudo completar la búsqueda.",
       needAccount: "Creá una cuenta o ingresá para guardar CVs, borradores y envíos en tu cuenta.",
       actionError: "No se pudo completar.",

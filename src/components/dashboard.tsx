@@ -119,13 +119,23 @@ function inferManualCategory(title: string, description: string, selected?: Cate
   return "otros";
 }
 
-function inferManualArea(location: string): Area {
+function inferManualArea(location: string, localCountry = ""): Area {
   const loc = location.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/\b(remote|remoto|remota|teletrabajo|anywhere|worldwide)\b/.test(loc) && !/\b(hybrid|hibrid)\b/.test(loc)) return "Remoto";
+  const local = localCountry.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (local && loc.includes(local)) return "Local";
   if (/\b(europe|europa|spain|espana|madrid|barcelona|germany|berlin|uk|london|france|italy|portugal|netherlands)\b/.test(loc)) return "Europa";
   if (/\b(latam|argentina|buenos aires|cordoba|rosario|mendoza|mexico|colombia|chile|uruguay|peru|brazil|brasil)\b/.test(loc)) return "Latinoamérica";
   if (/\b(united states|usa|canada|new york|toronto)\b/.test(loc)) return "EE.UU. / Canadá";
   return "Local";
+}
+
+function matchesLocalRegion(j: Job, localCountry: string): boolean {
+  if (j.area === "Local") return true;
+  const norm = localCountry.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!norm) return false;
+  const text = `${j.location} ${j.title}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return text.includes(norm);
 }
 
 function inferManualPay(salary: string, description: string): Job["pay"] {
@@ -154,7 +164,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("ofertas");
   const [category, setCategory] = useState<Category | "todas">("todas");
-  const [zone, setZone] = useState<Area | "todas">("todas");
+  const [zone, setZone] = useState<Area | "todas">("Local");
   const [query, setQuery] = useState("");
   const [hardOnly, setHardOnly] = useState(false);
   const [toast, setToast] = useState("");
@@ -163,6 +173,7 @@ export default function Dashboard() {
   const [showImport, setShowImport] = useState(false);
   const [retry, setRetry] = useState<DeliveryInfo | null>(null);
   const [quickSkills, setQuickSkills] = useState("");
+  const [quickLocal, setQuickLocal] = useState("");
 
   const t = MESSAGES[locale];
 
@@ -184,6 +195,7 @@ export default function Dashboard() {
     const result = await api<DashboardData>("dashboard", "GET", undefined, t.genericError);
     setData(result);
     setQuickSkills(result.settings.primarySkills.join(", "));
+    setQuickLocal(result.settings.localCountry || "");
     setShowAuth(false);
     return result;
   }
@@ -198,6 +210,7 @@ export default function Dashboard() {
         const guest = loadGuestData();
         setData(guest);
         setQuickSkills(guest.settings.primarySkills.join(", "));
+        setQuickLocal(guest.settings.localCountry || "");
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,10 +222,26 @@ export default function Dashboard() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  async function saveLocalRegion(rawPlace: string) {
+    if (!data) return;
+    const place = rawPlace.trim().slice(0, 80);
+    setQuickLocal(place);
+    const nextSettings: Settings = { ...data.settings, localCountry: place };
+    if (data.demo) {
+      saveGuestSettings(nextSettings);
+      setData(prev => (prev ? { ...prev, settings: nextSettings } : prev));
+      setToast(place ? t.toast.localSaved(place) : t.toast.localCleared);
+      return;
+    }
+    await action(
+      () => api("settings", "PUT", { ...nextSettings, alertConsent: false }, t.genericError),
+      place ? t.toast.localSaved(place) : t.toast.localCleared
+    );
+  }
+
   async function runGuestSearch(overrideProfile?: Settings) {
     const current = overrideProfile || data?.settings || GUEST_DATA.settings;
     setCategory("todas");
-    setZone("todas");
     setQuery("");
     setHardOnly(false);
     const profile: SearchProfile = {
@@ -237,6 +266,9 @@ export default function Dashboard() {
         profile,
         t.genericError
       );
+      const localMatchCount = r.jobs.filter(j => matchesLocalRegion(j, current.localCountry)).length;
+      const shouldFallbackToAll = zone === "Local" && r.jobs.length > 0 && localMatchCount === 0;
+      if (shouldFallbackToAll) setZone("todas");
       setData(prev => {
         if (!prev) return prev;
         const statusById = new Map(prev.jobs.map(j => [j.id, j.status]));
@@ -266,7 +298,13 @@ export default function Dashboard() {
           ].slice(0, 12)
         };
       });
-      setToast(r.jobs.length ? t.toast.guestFound(r.jobs.length) : t.toast.guestNone);
+      setToast(
+        !r.jobs.length
+          ? t.toast.guestNone
+          : shouldFallbackToAll
+          ? t.toast.guestFoundFallbackAll(r.jobs.length, current.localCountry.trim())
+          : t.toast.guestFound(r.jobs.length)
+      );
     } catch (e) {
       setToast(e instanceof Error ? e.message : t.toast.searchError);
     } finally {
@@ -318,7 +356,7 @@ export default function Dashboard() {
       j.status !== "descartada" &&
       (tab !== "guardadas" || j.status === "guardada") &&
       (category === "todas" || j.category === category) &&
-      (zone === "todas" || j.area === zone) &&
+      (zone === "todas" || (zone === "Local" ? matchesLocalRegion(j, data.settings.localCountry) : j.area === zone)) &&
       (!hardOnly || j.pay === "usd_eur") &&
       `${j.title} ${j.company} ${j.location}`.toLocaleLowerCase(searchLocale).includes(query.toLocaleLowerCase(searchLocale))
   );
@@ -380,6 +418,7 @@ export default function Dashboard() {
                   const guest = loadGuestData();
                   setData(guest);
                   setQuickSkills(guest.settings.primarySkills.join(", "));
+                  setQuickLocal(guest.settings.localCountry || "");
                 }}
               >
                 <LogOut size={17} />
@@ -440,7 +479,7 @@ export default function Dashboard() {
                 onClick={() => {
                   if (data.demo) {
                     const skills = parseTags(quickSkills);
-                    const next = { ...data.settings, primarySkills: skills };
+                    const next = { ...data.settings, primarySkills: skills, localCountry: quickLocal.trim().slice(0, 80) };
                     saveGuestSettings(next);
                     runGuestSearch(next);
                   } else {
@@ -448,7 +487,6 @@ export default function Dashboard() {
                       const r = await api<{ state: string; added?: number; detail?: string }>("search", "POST", undefined, t.genericError);
                       if (r.state !== "completed") throw new Error(r.detail || t.toast.searchFailedFallback);
                       setCategory("todas");
-                      setZone("todas");
                       setQuery("");
                       setHardOnly(false);
                     }, t.toast.searchDone);
@@ -473,6 +511,7 @@ export default function Dashboard() {
               saveGuestSettings(next);
               setData(prev => (prev ? { ...prev, settings: next } : prev));
               setQuickSkills(next.primarySkills.join(", "));
+              setQuickLocal(next.localCountry || "");
               setToast(t.toast.guestProfileSaved);
             }}
           />
@@ -493,7 +532,7 @@ export default function Dashboard() {
                       type="button"
                       disabled={busy}
                       onClick={() => {
-                        const next: Settings = { ...data.settings, headline: p.headline, primarySkills: p.primarySkills, bonusSkills: p.bonusSkills, categories: p.categories };
+                        const next: Settings = { ...data.settings, headline: p.headline, primarySkills: p.primarySkills, bonusSkills: p.bonusSkills, categories: p.categories, localCountry: quickLocal.trim().slice(0, 80) };
                         saveGuestSettings(next);
                         setData(prev => (prev ? { ...prev, settings: next } : prev));
                         setQuickSkills(p.primarySkills.join(", "));
@@ -508,7 +547,11 @@ export default function Dashboard() {
                   className="quick-search-row"
                   onSubmit={e => {
                     e.preventDefault();
-                    const next: Settings = { ...data.settings, primarySkills: parseTags(quickSkills) };
+                    const next: Settings = {
+                      ...data.settings,
+                      primarySkills: parseTags(quickSkills),
+                      localCountry: quickLocal.trim().slice(0, 80)
+                    };
                     saveGuestSettings(next);
                     setData(prev => (prev ? { ...prev, settings: next } : prev));
                     runGuestSearch(next);
@@ -519,6 +562,14 @@ export default function Dashboard() {
                     value={quickSkills}
                     onChange={e => setQuickSkills(e.target.value)}
                     placeholder={t.quickSearch.skillsPlaceholder}
+                  />
+                  <input
+                    className="quick-local-input"
+                    aria-label={t.quickSearch.localAria}
+                    maxLength={80}
+                    value={quickLocal}
+                    onChange={e => setQuickLocal(e.target.value)}
+                    placeholder={t.quickSearch.localPlaceholder}
                   />
                   <select
                     aria-label={t.quickSearch.seniorityAria}
@@ -574,10 +625,34 @@ export default function Dashboard() {
                     />
                   </label>
                   <select aria-label={t.offers.regionAria} value={zone} onChange={e => setZone(e.target.value as Area | "todas")}>
+                    <option value="Local">{t.offers.localOption(data.settings.localCountry.trim())}</option>
                     <option value="todas">{t.offers.allRegions}</option>
-                    {AREAS.map(a => <option key={a} value={a}>{t.areas[a]}</option>)}
+                    {AREAS.filter(a => a !== "Local").map(a => <option key={a} value={a}>{t.areas[a]}</option>)}
                   </select>
                 </div>
+
+                {zone === "Local" && (
+                  <form
+                    className="local-region-bar"
+                    onSubmit={e => {
+                      e.preventDefault();
+                      saveLocalRegion(quickLocal);
+                    }}
+                  >
+                    <MapPin size={14} />
+                    <label htmlFor="local-region-input">{t.offers.localBarLabel}</label>
+                    <input
+                      id="local-region-input"
+                      maxLength={80}
+                      value={quickLocal}
+                      onChange={e => setQuickLocal(e.target.value)}
+                      placeholder={t.offers.localBarPlaceholder}
+                    />
+                    <button type="submit" className="button secondary" disabled={busy}>
+                      {t.offers.localBarSave}
+                    </button>
+                  </form>
+                )}
 
                 <label className="checkbox compact">
                   <input type="checkbox" checked={hardOnly} onChange={e => setHardOnly(e.target.checked)} />
@@ -748,7 +823,7 @@ export default function Dashboard() {
             if (data.demo) {
               const now = new Date().toISOString();
               const cat = inferManualCategory(body.title, body.description, body.category);
-              const area = inferManualArea(body.location);
+              const area = inferManualArea(body.location, data.settings.localCountry);
               const pay = inferManualPay(body.salary, body.description);
               const newJob: Job = {
                 id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
